@@ -2,7 +2,16 @@
 
 A home visit register with built-in counselling pages for hypertension and diabetes (cardiometabolic disease, CMD). It is written for the Salvation Army and Impact Global Health Alliance (IGHA) demonstration of the census-based, impact-oriented approach with Care Groups (CBIO+) in urban Ghana.
 
-Build 0.34. The app opens on a welcome screen with two choices:
+Build 0.35. The app opens on a welcome screen with two choices:
+
+**New in build 0.35: medicine barriers.**
+
+- **Reasons for missing medicine:** a short list of seven, with a write-in box for anything else. Several can be ticked.
+- **Out of stock:** when the only reason is that the facility or pharmacy had none, no referral is made for the missed medicine. The report goes to the Promoter's "Out of stock" page; the Promoter records the dispensary's answer, and the Leader Neighbor passes it on from the Today list. Reports are counted by medicine and month.
+- **An observed check:** the visit asks the person to show which medicine is taken, and when (at the first visit with medicine in the house, and again when the clinic changes the medicines).
+- **A first reading of 160/100 or more** in a person never diagnosed is re-checked within 7 days, not one month.
+- **Blood pressure prompt:** caffeine, tobacco, an empty bladder and no talking are added (2026 ISH guideline for Africa). Counselling pages revised against that guideline and the Ghana STEPS 2023 report.
+- No server change: the out-of-stock report travels inside the visit record.
 
 **New in build 0.34: the Survey supervisor.** A new role for the person who supervises the Enumerator pairs. She sees three things and records nothing: the KPC survey tab (every interview, and the quality check by pair), the Census progress page, and the census map without the colours for conditions. The Administrator adds her on the Workers page. The Promoters no longer have the KPC survey tab, because a Promoter should not supervise a survey that measures her own Care Groups; they still see the results on the Reports page. Each sampled household now carries a copy of the respondent's name and household number, so that the supervisor can read interviews from later rounds without receiving the households of the Leader Neighbors.
 
