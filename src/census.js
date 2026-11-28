@@ -134,7 +134,9 @@ function czSave(){const F=UI.F;let h=F.hid?IX.hh[F.hid]:null;
     index();UI.note=[h.no+": saved as "+(CZCB[F.out]?CZCB[F.out].toLowerCase()+", for a call-back":CST[F.out][0].toLowerCase())+".",""];}
   else{const c={st:"done",d:TODAY,by:UI.who,gps:F.gps||null,lm:F.lm.trim(),ph:F.ph.trim(),kids:+F.kids||0,cbTime:F.cbTime.trim(),tries:h?(h.cen.tries||1)+1:1};
     if(h){h.cen=c;h.head=F.head.trim();h.nhis=F.nhis==="y";}else{h={id:uid("h"),ln:UI.who,no:czNo(),head:F.head.trim(),nhis:F.nhis==="y",topics:[],reg:TODAY,census:TODAY,cen:c};S.hh.push(h);}
-    h.census=TODAY;for(const a of F.ad)czPerson(h,a,F);index();UI.note=[h.no+": household saved. "+F.ad.length+" adult"+(F.ad.length===1?"":"s")+" listed.",""];}
+    h.census=TODAY;for(const a of F.ad)czPerson(h,a,F);index();UI.note=[h.no+": household saved. "+F.ad.length+" adult"+(F.ad.length===1?"":"s")+" listed.",""];
+    // baseline KPC: if this household falls on the sampling interval, the interview opens at once
+    const ks=kpcBasePick(h);if(ks){UI.tab="census";kpcStart(ks);return render();}}
   UI.F=null;UI.mode=null;UI.tab="census";render();}
 
 /* lists */
@@ -143,7 +145,7 @@ const czRow=(h,btn)=>{const ps=IX.hhP[h.id]||[],g=h.cen.gps,pend=czPend(h).lengt
     '<div class="row">'+chip(CST[h.cen.st])+(h.cen.st==="done"?chip([ps.length+" adult"+(ps.length===1?"":"s")+", "+ps.filter(p=>p.bp.length).length+" measured",""]):"")+(pend?chip([pend+" out: one call-back","warn"]):"")+(h.cen.st==="cb"&&h.cen.tries>1?chip(["Tried "+h.cen.tries+" times","warn"]):"")+chip(g?["Location "+Math.round(g.acc)+" m",g.acc<=CZ.good?"good":g.acc<=CZ.poor?"warn":"bad"]:["No location","bad"])+"</div></div>"+(btn||"")+"</div></div>";};
 function vCensus(){const hs=czHh(UI.who).slice().reverse(),today=hs.filter(h=>h.cen.d===TODAY),cb=czBack(UI.who).length;
   let o="<h1>Census</h1>";if(UI.note){o+='<div class="note '+(UI.note[1]||"")+'">'+esc(UI.note[0])+"</div>";UI.note=null;}
-  o+='<div class="row"><button class="pri tap" data-act="cznew">Start a new household</button></div>';
+  o+='<div class="row"><button class="pri tap" data-act="cznew">Start a new household</button></div>'+kpcList();
   o+='<div class="grid"><div class="card"><h3>Completed today</h3><div class="big">'+today.filter(h=>h.cen.st==="done").length+'</div></div><div class="card"><h3>Completed in all</h3><div class="big">'+hs.filter(h=>h.cen.st==="done").length+'</div></div><div class="card"><h3>Call-backs waiting</h3><div class="big">'+cb+"</div></div></div>";
   o+='<p class="muted">One tablet for each pair. One of you asks and measures, the other types. Open "How to" if you are not sure what to do.</p>';
   o+=hs.slice(0,UI.all?999:20).map(h=>czRow(h)).join("")+(hs.length>20&&!UI.all?'<button data-act="all">Show all '+hs.length+"</button>":"");

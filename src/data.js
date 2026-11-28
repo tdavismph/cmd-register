@@ -105,14 +105,14 @@ const EVENTS=["Stroke","Heart attack","Hospital admission for BP or sugar","Foot
 const CAUSES=["Stroke","Heart attack or sudden collapse","Heart failure","Kidney failure","Diabetes complication","Other illness","Injury","Not known"];
 
 /* ---------- data ---------- */
-const S={w:[],hh:[],p:[],v:[],ref:[],gm:[],q:[],ev:[],hv:[]};   // hv: confidential ART support records (HIV module)
+const S={w:[],hh:[],p:[],v:[],ref:[],gm:[],q:[],ev:[],hv:[],k:[],ks:[]};   // k, ks: KPC survey interviews and sampled households (kpc.js)   // hv: confidential ART support records (HIV module)
 const IX={};
 function index(){IX.w=Object.fromEntries(S.w.map(x=>[x.id,x]));IX.hh=Object.fromEntries(S.hh.map(x=>[x.id,x]));IX.p=Object.fromEntries(S.p.map(x=>[x.id,x]));
   IX.hv=Object.fromEntries(S.hv.filter(x=>!x.hidden).map(x=>[x.p,x]));
   IX.hhP={};for(const p of S.p)(IX.hhP[p.hh]=IX.hhP[p.hh]||[]).push(p);IX.lnH={};for(const h of S.hh)(IX.lnH[h.ln]=IX.lnH[h.ln]||[]).push(h);}
 
 /* ---------- status rules ---------- */
-const elev=r=>r&&(r.s>=CFG.bp.hi[0]||r.d>=CFG.bp.hi[1]);
+const elev=r=>r&&(r.s>=CFG.bp.hi[0]||r.di>=CFG.bp.hi[1]);   // r.di is the lower reading (r.d is the date: fixed in build 0.32)
 const lastBP=p=>p.bp[p.bp.length-1];
 const elevDays=p=>new Set(p.bp.filter(elev).map(r=>r.d)).size;
 const alive=p=>!p.death&&!p.out;
@@ -317,6 +317,6 @@ function build(){
    LN.forEach((ln,i)=>{if(ln.id==="l20"||i%4!==1)return;const b=mine(ln.id),t=b.filter(p=>p.htn.rx&&p.age>=55).sort((x,y)=>y.age-x.age)[0];
      if(t){flag(t,i%8===1?"st":"mi",t.bp[0]?t.bp[0].d:CFG.census);if(i%12!==1)add(t,i%8===1?[MEDS[7],MEDS[8]]:[MEDS[7]]);}
      if(i%8===5){const f=b.filter(p=>!isPatient(p)&&p.age>=60)[0];if(f){flag(f,"st",f.bp[0]?f.bp[0].d:CFG.census);add(f,[MEDS[8]]);}}});}
-  czSeed();index();modSeed();index();exGps();exPlan();index();
+  czSeed();index();modSeed();index();exGps();exPlan();index();kpcSeed();index();
   if(!S.gm.some(g=>g.ln==="l20"&&g.m===CUR)){index();const n=IX.lnH.l20.flatMap(h=>IX.hhP[h.id]).filter(p=>alive(p)&&(inCare(p)||atRisk(p))).length;S.gm.push({id:uid("g"),ln:"l20",m:CUR,d:addD(mStart(CUR),6),lesson:CUR,att:Math.max(2,n-2),cohort:n});}
 }

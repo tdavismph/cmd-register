@@ -245,7 +245,7 @@ begin
   for r in select * from jsonb_array_elements(p_records) loop
     v_ty := r->>'ty'; v_u := coalesce((r->>'u')::bigint, 0);
     if coalesce(r->'body'->>'hidden', '') = 'true' then k := k + 1; continue; end if;   -- a placeholder for a record the sender may not see
-    if coalesce(r->>'id', '') = '' or v_ty not in ('hh','p','v','ref','ev','gm','q','hv') or jsonb_typeof(r->'body') <> 'object' then k := k + 1; continue; end if;
+    if coalesce(r->>'id', '') = '' or v_ty not in ('hh','p','v','ref','ev','gm','q','hv','k','ks') or jsonb_typeof(r->'body') <> 'object' then k := k + 1; continue; end if;
     select * into o from public.cmd_workers where id = r->>'ln';
     if not found or o.role not in ('ln', 'lnt', 'enum') then k := k + 1; continue; end if;
     -- a census household belongs to the Enumerator who entered it, and to no Care Group, until the administrator gives it to a Leader Neighbor
@@ -254,11 +254,12 @@ begin
     -- what each role may write
     ok := case me.role
       when 'admin'  then true
-      when 'clinic' then v_ty in ('p', 'ref', 'ev', 'hv')
+      when 'clinic' then v_ty in ('p', 'ref', 'ev', 'hv')   -- never KPC records
       when 'prom'   then (v_prom = me.id and v_ty in ('p', 'v', 'ref', 'ev', 'q', 'hv')) or (o.role = 'enum' and v_ty in ('p', 'v', 'ref'))   -- a Promoter re-checks people recorded at the census
       when 'lnt'    then v_lnt = me.id and (v_ty <> 'q' or (o.role = 'ln' and o.id <> me.id))
       when 'ln'     then o.id = me.id and v_ty <> 'q'
-      when 'enum'   then o.id = me.id and v_ty in ('hh', 'p', 'ref')
+      -- an Enumerator also keeps her KPC interviews (k) and sampled households (ks), and may send a referral made at a KPC interview
+      when 'enum'   then (o.id = me.id and v_ty in ('hh', 'p', 'ref', 'k', 'ks')) or (v_ty = 'ref' and coalesce(r->'body'->>'src', '') = 'kpc')
       else false end;
     if ok and v_ty = 'q' and o.id = me.id then ok := false; end if;   -- nobody scores herself
     if ok is not true then k := k + 1; continue; end if;   -- "is not true" also rejects a comparison with an empty Trainer or Promoter
@@ -307,7 +308,7 @@ begin
     into out_
     from (select * from public.cmd_records t
            where t.seq > p_since
-             and (me.role in ('admin', 'clinic') or (me.role = 'prom' and (t.prom = me.id or (t.ty in ('hh', 'p', 'v', 'ref') and exists (select 1 from public.cmd_workers w where w.id = t.ln and w.role = 'enum')))) or (me.role = 'lnt' and t.lnt = me.id) or (me.role in ('ln', 'enum') and t.ln = me.id))
+             and (me.role = 'admin' or (me.role = 'clinic' and t.ty not in ('k', 'ks')) or (me.role = 'prom' and (t.prom = me.id or (t.ty in ('hh', 'p', 'v', 'ref', 'k', 'ks') and exists (select 1 from public.cmd_workers w where w.id = t.ln and w.role = 'enum')))) or (me.role = 'lnt' and t.lnt = me.id) or (me.role in ('ln', 'enum') and t.ln = me.id))
            order by t.seq limit 1000) q;
   return out_;
 end $$;
