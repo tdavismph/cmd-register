@@ -2,7 +2,14 @@
 
 A home visit register with built-in counselling pages for hypertension and diabetes (cardiometabolic disease, CMD). It is written for the Salvation Army and Impact Global Health Alliance (IGHA) demonstration of the census-based, impact-oriented approach with Care Groups (CBIO+) in urban Ghana.
 
-Build 0.35. The app opens on a welcome screen with two choices:
+Build 0.36. The app opens on a welcome screen with two choices:
+
+**New in build 0.36: the flipcharts and their pictures.**
+
+- **This month's flipchart:** a button on the Leader Neighbor's Today card and Group lesson tab, and at the foot of the Trainer's My Care Group page, opens the Care Group flipchart for the month's lesson as its own page (https://tdavismph.github.io/cbio-cmd-flipcharts/). Under it is a list of all fourteen flipcharts. A flipchart that is not on that site yet is shown as "not available yet"; with no connection the Register says that a connection is needed.
+- **Which lesson:** the programme month (1 to 12, then round again). The Trainer can choose another lesson for her Care Group for the current month; the choice reaches her Leader Neighbors at their next sync and also sets the page that follows up the group lesson in a home visit.
+- **Pictures:** seventeen counselling pages now carry the picture shown in the group lesson on the same topic, marked "Picture from group lesson". The images are held in `img/`, so they work offline. They are drafts: not yet pre-tested or clinically reviewed.
+- No server change.
 
 **New in build 0.35: medicine barriers.**
 

@@ -137,3 +137,5 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .kpt{position:absolute;top:0;width:3px;height:14px;margin-left:-1px;background:#1c6aa8}
 .khv{position:absolute;top:2px;width:10px;height:10px;margin-left:-5px;background:#d8402f;transform:rotate(45deg)}
 tr.ktop td{border-top:2px solid #cfd8d3}
+
+a.abtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:var(--r);border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);font-weight:700;text-decoration:none}

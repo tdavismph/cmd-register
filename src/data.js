@@ -67,6 +67,16 @@ const LESSONS=[
  ["Low sugar, high sugar and emergencies","Treat low blood sugar at once with sugar. Never skip meals when on diabetes medicine. Recognise the signs of stroke and heart attack. Call 112 and go to hospital at once.","Low-sugar role play; stroke signs role play","e_plan"],
  ["Family support and staying on track","Have eyes, urine and feet checked as the health worker advises. Make a household plan. Eat the same healthy food together. Continue meeting as a group.","Check-up calendar; family pledge","f_family"]];
 
+/* ---------- the Care Group flipcharts (build 0.36) ----------
+   One page per lesson on the flipchart site. The Register links to them; it does not hold them.
+   The lesson for the month is the programme month (1 to 12, then round again), unless the Trainer has chosen another for her Care Group this month. */
+let FLIPBASE="https://tdavismph.github.io/cbio-cmd-flipcharts/";
+const FLIPS=["lesson-01-two-quiet-conditions","lesson-02-high-blood-pressure","lesson-03-diabetes","lesson-04-know-your-numbers","lesson-05-less-salt","lesson-06-less-sugar","lesson-07-healthy-plate","lesson-08-move-more","lesson-09-alcohol-tobacco-stress-sleep","lesson-10-medicine-every-day","lesson-11-emergencies","lesson-12-family-support"].map(f=>f+".html");
+const FLIPINTRO=[["A","Your work as a Leader Neighbor","lesson-a-leader-neighbor-work.html"],["B","How to use the lessons and help people change","lesson-b-using-the-lessons.html"]];
+const GM=()=>S.gm.filter(g=>!g.plan);                       // group meetings held (a record with plan:true is a Trainer's choice of lesson, not a meeting)
+const lessonDefault=()=>((mIdx(TODAY)%12)+12)%12;
+function lessonNow(lnId){const g=S.gm.filter(g=>g.plan&&g.ln===lnId&&g.m===CUR).pop();return g&&LESSONS[g.lesson]?g.lesson:lessonDefault();}
+
 /* ---------- home-visit counselling pages ----------
    Each page: icon, title, the question the Leader Neighbor asks, the messages, and commitments to choose from.
    Draft text from the Care Group module outline. For clinical review and pre-testing before field use. */
@@ -143,7 +153,9 @@ const isSurv=p=>!!(p.cvd&&(p.cvd.st||p.cvd.mi));
 const survTxt=p=>p.cvd&&p.cvd.st&&p.cvd.mi?"Stroke and heart attack survivor":p.cvd&&p.cvd.st?"Stroke survivor":"Heart attack survivor";
 const inCare=p=>isPatient(p)||isSurv(p)||onTB(p)||artLn(p);   // onTB and artLn: optional modules (modules.js)
 const SURVMED=["Statin","Aspirin"];
-const PIMG={e_plan_s:"e_plan",m_stock:"m_out",m_many:"m_routine",m_read:"m_routine",r_raised7:"r_raised"};   // pages that share another page's picture
+const PIMG={e_plan_s:"e_plan",m_read:"m_many",r_raised7:"r_raised"};
+/* Pages whose picture is the one shown in the group lesson (build 0.36): page -> flipchart picture number. Drafts: not yet pre-tested or clinically reviewed. */
+const PGROUP={m_routine:"10.1A",m_forget:"10.2B",m_well:"10.2A",m_side:"10.2C",m_out:"10.3C",c_review:"10.3A",d_feet:"12.2C",d_low:"11.2B",k_salt:"5.3A",k_drinks:"6.2A",k_plate:"7.2A",w_weight:"8.3A",a_move:"8.2A",t_tobacco:"9.2A",s_stress:"9.3A",e_plan:"11.3A",e_plan_s:"11.3A",f_family:"12.3B"};   // pages that share another page's picture
 const fingers=p=>p.glu.filter(g=>g.t==="finger");
 const labs=p=>p.glu.filter(g=>g.t!=="finger");
 const gluPos=g=>g.t==="a1c"?g.v>=CFG.glu.a1c:g.t==="finger"&&!g.fast?g.v>=CFG.glu.rand:g.v>=CFG.glu.fast;
@@ -342,5 +354,5 @@ function build(){
   for(const v of S.v)if(v.why==="stock"){const p=IX.p[v.p],w=IX.w[v.by],pr=w&&IX.w[w.lnt]?IX.w[w.lnt].prom:"pr1";v.stk={meds:p.meds.slice(0,1)};
     if(diff(TODAY,v.d)>12)v.stk.fu=[{d:addD(v.d,2),by:pr,st:"in",told:addD(v.d,4)}];}
   czSeed();index();modSeed();index();exGps();exPlan();index();kpcSeed();index();kpcSeedT();
-  if(!S.gm.some(g=>g.ln==="l20"&&g.m===CUR)){index();const n=IX.lnH.l20.flatMap(h=>IX.hhP[h.id]).filter(p=>alive(p)&&(inCare(p)||atRisk(p))).length;S.gm.push({id:uid("g"),ln:"l20",m:CUR,d:addD(mStart(CUR),6),lesson:CUR,att:Math.max(2,n-2),cohort:n});}
+  if(!GM().some(g=>g.ln==="l20"&&g.m===CUR)){index();const n=IX.lnH.l20.flatMap(h=>IX.hhP[h.id]).filter(p=>alive(p)&&(inCare(p)||atRisk(p))).length;S.gm.push({id:uid("g"),ln:"l20",m:CUR,d:addD(mStart(CUR),6),lesson:CUR,att:Math.max(2,n-2),cohort:n});}
 }
