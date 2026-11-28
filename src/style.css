@@ -83,8 +83,14 @@ h2.rep{margin-top:10px;padding-top:10px;border-top:2px solid var(--line)}
 .pb i.cur,.key.cur{background:var(--accent)} .pb i.c2,.key.c2{background:var(--warn)} .pb i.prv,.key.prv{background:var(--muted);opacity:.6}
 .pair>b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
 .key{display:inline-block;width:22px;height:9px;border-radius:3px;vertical-align:middle} .key.tick{width:2px;height:14px;background:var(--ink);border-radius:0}
+/* KPC questionnaire */
+.kform .kq{padding:8px 0;border-bottom:1px solid var(--line,#ddd);break-inside:avoid} .kform .kline{margin-top:6px} .kopt{display:inline-block;margin:2px 16px 2px 0;white-space:nowrap}
+.kskip{display:inline-block;font-size:.85em;font-style:italic;background:var(--sunk);border-radius:4px;padding:0 6px;margin-left:4px}
+.kblank{width:100%;border-collapse:collapse;margin:8px 0} .kblank td{border:1px solid #bbb;padding:6px 8px;height:22px} .kblank td:nth-child(odd){width:18%;color:var(--muted)}
+.kform h2.ksec{break-after:avoid;margin-top:18px}
 @media print{
   .bar,.noprint,nav{display:none!important}
+  .kform .say,.kform .do{border:1px solid #bbb} .kform h1{font-size:18px}
   body{background:#fff;font-size:12px} main{padding-block:0} .card{border:0;padding:0;break-inside:avoid} h2.rep{break-after:avoid}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

@@ -94,8 +94,14 @@ h2.rep{margin-top:10px;padding-top:10px;border-top:2px solid var(--line)}
 .pb i.cur,.key.cur{background:var(--accent)} .pb i.c2,.key.c2{background:var(--warn)} .pb i.prv,.key.prv{background:var(--muted);opacity:.6}
 .pair>b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
 .key{display:inline-block;width:22px;height:9px;border-radius:3px;vertical-align:middle} .key.tick{width:2px;height:14px;background:var(--ink);border-radius:0}
+/* KPC questionnaire */
+.kform .kq{padding:8px 0;border-bottom:1px solid var(--line,#ddd);break-inside:avoid} .kform .kline{margin-top:6px} .kopt{display:inline-block;margin:2px 16px 2px 0;white-space:nowrap}
+.kskip{display:inline-block;font-size:.85em;font-style:italic;background:var(--sunk);border-radius:4px;padding:0 6px;margin-left:4px}
+.kblank{width:100%;border-collapse:collapse;margin:8px 0} .kblank td{border:1px solid #bbb;padding:6px 8px;height:22px} .kblank td:nth-child(odd){width:18%;color:var(--muted)}
+.kform h2.ksec{break-after:avoid;margin-top:18px}
 @media print{
   .bar,.noprint,nav{display:none!important}
+  .kform .say,.kform .do{border:1px solid #bbb} .kform h1{font-size:18px}
   body{background:#fff;font-size:12px} main{padding-block:0} .card{border:0;padding:0;break-inside:avoid} h2.rep{break-after:avoid}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
@@ -469,7 +475,7 @@ function build(){
    LN.forEach((ln,i)=>{if(ln.id==="l20"||i%4!==1)return;const b=mine(ln.id),t=b.filter(p=>p.htn.rx&&p.age>=55).sort((x,y)=>y.age-x.age)[0];
      if(t){flag(t,i%8===1?"st":"mi",t.bp[0]?t.bp[0].d:CFG.census);if(i%12!==1)add(t,i%8===1?[MEDS[7],MEDS[8]]:[MEDS[7]]);}
      if(i%8===5){const f=b.filter(p=>!isPatient(p)&&p.age>=60)[0];if(f){flag(f,"st",f.bp[0]?f.bp[0].d:CFG.census);add(f,[MEDS[8]]);}}});}
-  czSeed();index();modSeed();index();exGps();exPlan();index();kpcSeed();index();
+  czSeed();index();modSeed();index();exGps();exPlan();index();kpcSeed();index();kpcSeedT();
   if(!S.gm.some(g=>g.ln==="l20"&&g.m===CUR)){index();const n=IX.lnH.l20.flatMap(h=>IX.hhP[h.id]).filter(p=>alive(p)&&(inCare(p)||atRisk(p))).length;S.gm.push({id:uid("g"),ln:"l20",m:CUR,d:addD(mStart(CUR),6),lesson:CUR,att:Math.max(2,n-2),cohort:n});}
 }
 /* ---------- QIVC: Quality Improvement and Verification Checklists ----------
@@ -556,10 +562,10 @@ const UI={who:"adm",tab:null,hh:null,pid:null,F:null,mode:null,area:"all",q:"",a
 const me=()=>IX.w[UI.who];
 const TABS={ln:[["today","Today"],["hhs","Households"],["cmap","Map"],["group","Group lesson"],["reports","My results"],["pages","Counselling pages"],["account","Account"]],
   lnt:[["coach","My Care Group"],["refs","Referrals"],["hhs","Households"],["cmap","Map"],["reports","Results"],["pages","Counselling pages"],["account","Account"]],
-  prom:[["screen","Screening day"],["recheck","BP re-checks"],["cmap","Census map"],["refs","Referrals"],["coach","Quality"],["reports","Reports"],["compare","Care Groups compared"],["pages","Counselling pages"],["account","Account"]],
+  prom:[["screen","Screening day"],["recheck","BP re-checks"],["cmap","Census map"],["refs","Referrals"],["coach","Quality"],["reports","Reports"],["kpc","KPC survey"],["compare","Care Groups compared"],["pages","Counselling pages"],["account","Account"]],
   clinic:[["refs","Referrals"],["patients","Patients"],["cmap","Census map"],["reports","Reports"],["pages","Counselling pages"],["account","Account"]],
-  admin:[["reports","Reports"],["compare","Care Groups compared"],["refs","Referrals"],["cprog","Census"],["cmap","Census map"],["ngs","Neighbor Groups"],["workers","Workers"],["settings","Settings"],["pages","Counselling pages"]],
-  enum:[["census","Census"],["callbacks","Call-backs"],["cmap","Map"],["chelp","How to"],["account","Account"]]};
+  admin:[["reports","Reports"],["compare","Care Groups compared"],["refs","Referrals"],["cprog","Census"],["kpc","KPC survey"],["cmap","Census map"],["ngs","Neighbor Groups"],["workers","Workers"],["settings","Settings"],["pages","Counselling pages"]],
+  enum:[["census","Census"],["callbacks","Call-backs"],["kform","KPC form"],["cmap","Map"],["chelp","How to"],["account","Account"]]};
 const ROLE={admin:"Administrator",clinic:"Clinic",prom:"Promoter (CHO)",lnt:"Leader Neighbor Trainer",ln:"Leader Neighbor",enum:"Enumerator"};
 const lnsOf=w=>w.role==="ln"||w.role==="enum"?[w.id]:w.role==="lnt"?S.w.filter(x=>x.lnt===w.id).map(x=>x.id):w.role==="prom"&&live()?S.w.filter(x=>x.role==="ln"&&(IX.w[x.lnt]||{}).prom===w.id).map(x=>x.id):S.w.filter(x=>x.role==="ln").map(x=>x.id); // live: a Promoter sees only her Trainers' Care Groups, as on the server
 function scope(){const w=me();let ids=lnsOf(w);if(UI.area!=="all"){if(UI.area.startsWith("cg"))ids=ids.filter(i=>IX.w[i].cg===+UI.area.slice(2));else if(ids.includes(UI.area))ids=[UI.area];}return new Set(ids);}
@@ -958,14 +964,14 @@ function vSettings(){const M=CFG.model,row=(l,v)=>"<tr><td>"+l+"</td><td class='
   return "<h1>Settings</h1>"+modSettings()+unitSettings()+kpcSettings()+"<div class='card'><h3>Rules built into the visit (demonstration narrative, section 4.4)</h3>"+tbl(["Rule","#Value"],[row("Raised blood pressure","140/90 or more"),row("Refer promptly, with no warning sign","180/110 or more"),row("Pregnant: refer now","140/90 or more, one reading"),row("Pregnant: emergency","160/110 or more"),row("Never diagnosed: refer","raised on two days"),row("Already diagnosed: refer back","raised once, or off the medicine"),row("Any warning sign","emergency, same day"),row("Stroke or heart attack survivor","monthly visits; medicine question at every visit; emergency plan page at the first visit and every third visit after"),row("Survivor not taking the medicine every day, or with no medicine on the clinic's record","routine referral for a review of medicines"),row("Fingerstick blood sugar: emergency, same day",CFG.glu.emerg+" or more; "+CFG.glu.sick+" or more with a danger sign; below "+CFG.glu.vlow.toFixed(1)+"; below "+CFG.glu.low+" with a danger sign (mmol/L)"),row("Fingerstick blood sugar: low, give sugar and refer within days","below "+CFG.glu.low+" mmol/L"),row("No new routine referral after a facility visit","for "+CFG.noRefer+" days"),row("No new routine referral after a referral is closed as declined, unless the person is now willing","for "+CFG.declineWait+" days"),row("Re-check after a normal reading, and screening visits","every "+CFG.recheck+" days"),row("Fingerstick sugar raised (random / fasting)",CFG.glu.rand+" / "+CFG.glu.fast.toFixed(1)+" mmol/L"),row("African Diabetes Risk Score that counts as raised","above "+CFG.adrs.cut),row("Raised waist (men / women)",CFG.waist.M+" / "+CFG.waist.F+" cm")])+"<p class='small muted'>The blood pressure rules follow the narrative, which cites the WHO HEARTS and PEN protocols and the Ghana Standard Treatment Guidelines. The sugar values are the WHO diagnostic values. The risk score and waist values are drafts. The "+CFG.noRefer+"-day limit on routine referrals is a project decision (20 November 2026); emergencies, readings of 180/110 or more, pregnancy, foot sores and raised sugar screens are always referred. All need review by clinical staff in Ghana before field use.</p></div>"+
   "<div class='card'><h3>Assumptions for the modelled events averted</h3><div class='row'><label>Major cardiovascular events per 100 people with hypertension per year "+num("m.cvdRate",M.cvdRate,"",90)+"</label></div><div class='row'><label>Deaths per 100 people with hypertension per year "+num("m.deathRate",M.deathRate,"",90)+"</label></div><p class='small muted'>These are planning figures, not Ghanaian data. Replace them when a local source is agreed.</p></div>"+
   "<div class='card'><h3>Diabetes-risk flag</h3><div class='row'><label>African Diabetes Risk Score counted as raised when above "+num("a.cut",CFG.adrs.cut,"",90)+"</label>"+adrsInfo()+"</div><p class='small muted'>The score uses age, waist and hypertension (Mayige 2014; derived in Tanzania, Senegal and Guinea). An adult aged 35 or older with a raised score moves to monthly visits. The published cut-off for South Africa is 1.46. The project uses 3.5, so that each Leader Neighbor's monthly cohort stays near 12 people; neither value has been checked in Ghana. A higher cut-off flags fewer people. Every adult aged 35 or older has the fingerstick test whatever the score.</p></div>"+
-  (live()?startCard()+liveCard():"<div class='card'><h3>Data</h3><p class='small muted'>Build 0.32, example mode. All people and results are fictitious. Records entered here stay on this device until the page is closed, and nothing is sent to a server.</p></div>");}
+  (live()?startCard()+liveCard():"<div class='card'><h3>Data</h3><p class='small muted'>Build 0.33, example mode. All people and results are fictitious. Records entered here stay on this device until the page is closed, and nothing is sent to a server.</p></div>");}
 
 /* ---------- frame ---------- */
 function render(){const w=me(),y=window.scrollY;const tabs=TABS[w.role].filter(t=>t[0]!=="account"||live());if(!tabs.some(t=>t[0]===UI.tab))UI.tab=tabs[0][0];
   $("#who").textContent=ROLE[w.role]+(w.role==="admin"?"":": "+w.name)+(live()?"":" · example data");
   document.body.classList.toggle("census",w.role==="enum");
   $("#nav").innerHTML=UI.mode==="cz"?"":tabs.map(t=>'<button class="tab'+(t[0]===UI.tab&&!UI.mode?" on":"")+'" data-tab="'+t[0]+'">'+t[1]+"</button>").join("");
-  const V={today:vToday,hhs:vHhs,group:vGroup,reports:vReports,coach:vCoach,refs:vRefs,screen:vScreen,recheck:vRecheck,patients:vPatients,workers:vWorkers,settings:vSettings,pages:vPages,compare:vCompare,account:vAccount,census:vCensus,callbacks:vCallbacks,chelp:vCHelp,cprog:vCProg,cmap:vCMap,ngs:vNG};
+  const V={today:vToday,hhs:vHhs,group:vGroup,reports:vReports,coach:vCoach,refs:vRefs,screen:vScreen,recheck:vRecheck,patients:vPatients,workers:vWorkers,settings:vSettings,pages:vPages,compare:vCompare,account:vAccount,census:vCensus,callbacks:vCallbacks,chelp:vCHelp,cprog:vCProg,cmap:vCMap,ngs:vNG,kpc:vKpcAdmin,kform:vKform};
   const M={hh:vHh,person:vPerson,visit:vVisit,clinic:vClinic,event:vEvent,qivc:vQivc,addhh:vAddHh,fu:vFu,cz:vCz,kpc:vKpc,hv:vHv,mapsel:vMapSel};
   $("#app").innerHTML=(UI.mode?M[UI.mode]:V[UI.tab])();if(UI.keep){window.scrollTo(0,y);UI.keep=false;}else window.scrollTo(0,0);}
 function roleSel(){const g=(r,l)=>'<optgroup label="'+l+'">'+S.w.filter(w=>w.role===r).map(w=>'<option value="'+w.id+'">'+esc(r==="admin"?"Administrator":r==="clinic"?"Clinic":w.name+(w.cg?" (Care Group "+w.cg+")":""))+"</option>").join("")+"</optgroup>";
@@ -976,7 +982,7 @@ document.addEventListener("click",e=>{const el=e.target.closest("button,[data-pi
   if(d.f==="kind"&&UI.mode==="qivc"){if(UI.F.kind!==d.v){UI.F.kind=d.v;UI.F.a={};UI.F.r={};}UI.keep=true;return render();}
   if(d.f){UI.F[d.f]=UI.F[d.f]===d.v?null:d.v;UI.keep=true;return render();}
   if(d.m){const arr=d.m==="gatt"?UI.G.att:UI.F[d.m];if(d.v==="__none"){arr.length=0;arr.push("__none");}else{const i=arr.indexOf(d.v),n=arr.indexOf("__none");if(n>=0)arr.splice(n,1);const j=arr.indexOf(d.v);if(j>=0)arr.splice(j,1);else arr.push(d.v);}UI.keep=true;return render();}
-  if(d.tab){UI.tab=d.tab;UI.mode=null;UI.F=null;UI.all=false;UI.q="";UI.pg=null;return render();}
+  if(d.tab){UI.tab=d.tab;UI.kv=null;UI.mode=null;UI.F=null;UI.all=false;UI.q="";UI.pg=null;return render();}
   if(d.pg!==undefined){UI.pg=d.pg||null;return render();}
   if(d.hh){UI.back=UI.mode?null:UI.tab;UI.hh=d.hh;UI.mode="hh";return render();}
   if(d.pid){UI.pid=d.pid;UI.from=UI.mode;UI.mode="person";return render();}
@@ -2173,6 +2179,7 @@ const kpcDue=()=>{const K=KPC();return K.rounds.map((d,i)=>d&&!K.drawn["r"+(i+1)
 /* ---------- the interview ---------- */
 function kpcStart(s){const p=IX.p[s.p],cz=p.bp.find(b=>b.src==="census"&&b.d===TODAY);
   UI.F={kp:1,s:s.id,step:"intro",a:{},bp:[["",""],["",""],["",""]],useCz:cz?null:"n",waist:"",here:null,tried:false,hist:[]};UI.mode="kpc";}
+const kTick=F=>{if(!F.t0)return;const n=Date.now();if(F.step!=="intro")F.ts[F.step]=(F.ts[F.step]||0)+Math.round((n-F.tsec)/1000);F.tsec=n;}; // seconds spent in each section, for the quality check
 const kSecs=F=>KSEC.map(x=>x[0]).filter(c=>c==="K"||KQ.some(q=>q[1]===c&&kAsked(q,F.a)));
 function kMissing(F){if(F.step==="K"){if(F.useCz==="y")return !(+F.waist>=40);const r=F.bp;return !(r.every(x=>+x[0]>=60&&+x[1]>=30))||!(+F.waist>=40);}
   return KQ.filter(q=>q[1]===F.step&&kAsked(q,F.a)).some(q=>{const v=F.a[q[0]];return q[3]==="mul"?!(v&&v.length):q[3]==="tm"?!(v&&(+v.h>0||+v.m>0)):v==null||v==="";});}
@@ -2208,7 +2215,7 @@ function kpcSave(st){const F=UI.F,s=S.ks.find(x=>x.id===F.s),p=IX.p[s.p];
   if(st!=="done"){if(st==="ref")S.k.push({id:uid("k"),s:s.id,r:s.r,hh:s.hh,p:s.p,by:UI.who,d:TODAY,st:"ref"});UI.note=[st==="ref"?"Saved as refused.":"Kept on your list for a call-back.",""];UI.F=null;UI.mode=null;UI.tab="census";return render();}
   const cz=p.bp.find(b=>b.src==="census"&&b.d===TODAY),bp=F.useCz==="y"&&cz?{s:cz.s,di:cz.di,cz:true}:(m=>({s:m[0],di:m[1],raw:F.bp.map(x=>[+x[0],+x[1]])}))(kMean(F.bp));
   const a={};for(const q of KQ)if(kAsked(q,F.a)&&F.a[q[0]]!=null)a[q[0]]=F.a[q[0]];
-  S.k.push({id:uid("k"),s:s.id,r:s.r,hh:s.hh,p:s.p,by:UI.who,d:TODAY,st:"done",sex:p.sex,age:p.age,a,bp,waist:+F.waist});
+  S.k.push({id:uid("k"),s:s.id,r:s.r,hh:s.hh,p:s.p,by:UI.who,d:TODAY,st:"done",sex:p.sex,age:p.age,a,bp,waist:+F.waist,t:{a:F.t0,b:Date.now(),sec:F.ts}});
   // a very high reading measured now is referred, as at the census; a raised one gets the paper slip
   if(!bp.cz){const d=decide(p,bp.s,bp.di,[],p.preg,false);if(d&&(d.urg===1||d.urg===2)&&!S.ref.some(r=>r.p===p.id&&refOpen(r)))S.ref.push({id:uid("r"),p:p.id,d:TODAY,by:UI.who,code:d.code,urg:d.urg,src:"kpc"});}
   UI.note=["KPC interview saved for "+p.name+".","good"];UI.F=null;UI.mode=null;UI.tab="census";render();}
@@ -2221,10 +2228,10 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   if(d.km){const arr=F.a[d.km]=F.a[d.km]||[];if(d.v==="Z"){F.a[d.km]=arr.includes("Z")?[]:["Z"];}else{const z=arr.indexOf("Z");if(z>=0)arr.splice(z,1);const j=arr.indexOf(d.v);if(j>=0)arr.splice(j,1);else arr.push(d.v);}UI.keep=true;return render();}
   if(d.kf){F[d.kf]=F[d.kf]===d.v?null:d.v;UI.keep=true;return render();}
   if(d.kact==="quit"){if(confirm("Stop and lose this interview? The household stays on your list.")){UI.F=null;UI.mode=null;}return render();}
-  if(d.kact==="back"){const p=F.hist.pop();if(p==null){UI.F=null;UI.mode=null;}else F.step=p;F.tried=false;return render();}
-  if(d.kact==="next"){if(F.step==="intro"){if(!F.here){F.tried=true;UI.keep=true;return render();}if(F.here!=="y")return kpcSave(F.here==="r"?"ref":"cb");F.hist.push("intro");F.step=kSecs(F)[0];F.tried=false;return render();}
+  if(d.kact==="back"){kTick(F);const p=F.hist.pop();if(p==null){UI.F=null;UI.mode=null;}else F.step=p;F.tried=false;return render();}
+  if(d.kact==="next"){if(F.step==="intro"){if(!F.here){F.tried=true;UI.keep=true;return render();}if(F.here!=="y")return kpcSave(F.here==="r"?"ref":"cb");F.t0=F.tsec=Date.now();F.ts={};F.hist.push("intro");F.step=kSecs(F)[0];F.tried=false;return render();}
     if(kMissing(F)){F.tried=true;UI.keep=true;return render();}
-    if(F.step==="K")return kpcSave("done");
+    kTick(F);if(F.step==="K")return kpcSave("done");
     const sc=kSecs(F);F.hist.push(F.step);F.step=sc[sc.indexOf(F.step)+1];F.tried=false;return render();}});
 document.addEventListener("input",e=>{const el=e.target,d=el.dataset,F=UI.F;
   if(d.kn){const K=KPC();if(d.kn==="n")K.n=Math.max(50,+el.value||300);else if(d.kn==="size")K.size=Math.max(100,+el.value||0);else if(d.kn==="share")K.share=Math.min(1,Math.max(.05,(+el.value||0)/100));else if(d.kn.startsWith("r"))K.rounds[+d.kn.slice(1)]=el.value;CFG.kpc=K;const iv=$("#kint");if(iv)iv.textContent=kInt();const nv=$("#knv");if(nv)nv.textContent=K.n;return;}
@@ -2345,6 +2352,113 @@ function kpcSeed(){const R=rng(20261128),pick=a=>a[Math.floor(R()*a.length)],ens
   mk("r1",addD(TODAY,-40),sh.slice(0,300));   // round 1 took about three weeks
   // two interviews of the new round are still to do, so the example census pair has a list
   S.ks.push({id:"ksx1",r:"r1",hh:"hce12",p:(IX.hhP.hce12||[{id:""}])[0].id,enumId:"e1",d:addD(TODAY,-40)});}
+/* KPC survey: the questionnaire on screen and on paper, the filled interviews, and a check on each Enumerator pair's work.
+   Seen by the Administrator and the Promoters (KPC survey tab). Enumerators see the blank questionnaire (KPC form tab). */
+
+// the skip rules as written on the questionnaire; the tablet applies them through the 6th item of each KQ entry
+const KSKIP={D4:"D3 = Yes",E2:"E1 is 1 or more",E4:"E3 is 1 or more",F2:"F1 = Yes",F3:"F1 = Yes",F5:"F4 = Yes",F6:"F4 = Yes",F8:"F7 = Yes",F9:"F7 = Yes",
+  F11:"F10 = Yes",F12:"F10 = Yes",F14:"F13 = Yes",F15:"F13 = Yes",G2:"G1 = Yes",G3:"G1 = Yes",G4:"G3 = Yes",H2:"H1 = Yes",H3:"H2 = Yes",H4:"H2 = Yes",
+  I3:"I2 = Yes",I4:"I3 = Yes, seen",I5:"I2 = Yes",I6:"I2 = Yes",I7:"I6 = Yes"};
+const KSECNOTE={I:"Ask this section only if G3 = Yes or H2 = Yes (the person has been told of high blood pressure or diabetes). Otherwise go to section K.",
+  F:"Use the GPAQ showcards. Count only activity lasting at least 10 minutes at a time."};
+// thresholds for the quality check
+const KQT={mins:15,perQ:4,minQ:4,kSec:240};
+
+/* ---------- the questionnaire ---------- */
+function kForm(){const box=o=>'<span class="kopt">☐ '+esc(o[1])+' <span class="muted">('+esc(o[0])+")</span></span>";
+  let o='<div class="kform"><div class="row noprint"><button class="pri" data-kprint="1">Print the blank form</button></div>'+
+    "<h1>KPC survey questionnaire</h1><p class='muted'>One adult aged "+KAGE[0]+" to "+KAGE[1]+" in each household in the sample, chosen at random by the tablet. About 35 minutes. On the tablet the questions that do not apply are left out by themselves; on paper, follow the words <i>Ask if</i>.</p>"+
+    '<table class="kblank"><tr><td>Household number</td><td></td><td>Round</td><td>Baseline · 1 · 2 · 3 · 4</td></tr><tr><td>Respondent</td><td></td><td>Sex and age</td><td>M · F &nbsp;&nbsp; ____ years</td></tr><tr><td>Enumerator pair</td><td></td><td>Date</td><td></td></tr><tr><td>Start time</td><td></td><td>End time</td><td></td></tr></table>'+
+    "<h2>Before you start</h2>"+todo("Interview only the person the tablet chose. If he or she is not at home, come back later; do not choose someone else.")+
+    say("I am from the same Salvation Army health project. We are asking a few people, chosen by chance, some questions about health and what people do and know. It takes about 35 minutes. At the end we will check your blood pressure and measure your waist. What you say is kept private, and you may skip any question or stop at any time. May we go ahead?")+
+    '<p class="small">Result: <span class="kopt">☐ Agrees</span><span class="kopt">☐ Not at home, come back</span><span class="kopt">☐ Refuses</span></p>';
+  for(const [c,name] of KSEC){o+='<h2 class="ksec">'+c+". "+esc(name)+"</h2>"+(KSECNOTE[c]?'<p class="small"><i>'+esc(KSECNOTE[c])+"</i></p>":"");
+    if(c==="S")o+=say("I will read some sentences. For each, tell me if you think it is true or false. If you are not sure, it is fine to say you don't know.");
+    if(c==="K"){o+=todo("The person has been sitting during the interview. Back supported, feet flat, arm resting at the level of the heart, correct cuff size. Take three readings about 3 minutes apart, and do not talk during a reading. At the baseline, if the census team measured this person today, use the census readings and measure only the waist.")+
+      '<div class="kq"><b>K1</b> Blood pressure<div class="kline">Reading 1: ______ / ______ &nbsp;&nbsp; Reading 2: ______ / ______ &nbsp;&nbsp; Reading 3: ______ / ______</div><p class="small muted">The tablet uses the average of readings 2 and 3. An average of 180/110 or more is referred promptly; 140/90 or more gets the referral slip.</p></div>'+
+      '<div class="kq"><b>K2</b> Waist, over light clothing, level with the navel<div class="kline">______ cm</div><p class="small muted">A woman\'s waist is measured by a woman.</p></div>';continue;}
+    for(const Q of KQ.filter(x=>x[1]===c)){const t=Q[2].replace("[condition]","[high blood pressure / diabetes]");
+      o+='<div class="kq"><b>'+Q[0]+"</b> "+esc(t)+(KSKIP[Q[0]]?' <span class="kskip">Ask if '+esc(KSKIP[Q[0]])+"</span>":"")+(Q[6]?'<p class="small muted">'+esc(Q[6])+"</p>":"")+
+        (Q[3]==="mul"?'<p class="small muted">Tick every one that applies.</p>':"")+
+        (Q[3]==="num"?'<div class="kline">______ <span class="muted small">('+Q[4][0]+" to "+Q[4][1]+")</span></div>":Q[3]==="tm"?'<div class="kline">____ hours ____ minutes</div>':'<div class="kline">'+Q[4].map(box).join("")+"</div>")+"</div>";}}
+  return o+'<p class="small muted">End: thank the person. Save the interview on the tablet.</p></div>';}
+function vKform(){return kForm();}
+
+/* ---------- the quality check ---------- */
+const kDur=k=>k.t&&k.t.b>k.t.a?(k.t.b-k.t.a)/60000:null;   // minutes
+const kNq=(k,c)=>KQ.filter(q=>q[1]===c&&k.a[q[0]]!=null).length;
+const kClock=ms=>{const d=new Date(ms);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");};
+function kOver(K){const ov=new Set(),by={};K.filter(k=>k.st==="done"&&k.t).forEach(k=>(by[k.by]=by[k.by]||[]).push(k));
+  for(const id in by){const L=by[id].sort((x,y)=>x.t.a-y.t.a);for(let i=1;i<L.length;i++)if(L[i].t.a<L[i-1].t.b)ov.add(L[i].id);}return ov;}
+function kFlags(k,ov){const f=[];if(k.st!=="done"||!k.t)return f;const m=kDur(k);
+  if(m!=null&&m<KQT.mins)f.push("Whole interview in "+Math.round(m)+" min");
+  for(const [c] of KSEC){if(c==="K"||k.t.sec[c]==null)continue;const n=kNq(k,c);if(n>=KQT.minQ&&k.t.sec[c]/n<KQT.perQ)f.push("Section "+c+": "+n+" questions in "+k.t.sec[c]+" s");}
+  if(!k.bp.cz&&k.t.sec.K!=null&&k.t.sec.K<KQT.kSec)f.push("Three readings and the waist in "+Math.round(k.t.sec.K/60*10)/10+" min");
+  const sv=Object.keys(KRIGHT).map(c=>k.a[c]);if(sv.every(v=>v&&v===sv[0]))f.push("Same answer to all 12 statements");
+  if(k.bp.raw&&k.bp.raw.every(r=>r[0]===k.bp.raw[0][0]&&r[1]===k.bp.raw[0][1]))f.push("Three identical readings");
+  if(ov&&ov.has(k.id))f.push("Started before the pair's previous interview ended");
+  return f;}
+function kpcQuality(r){const en=S.w.filter(w=>w.role==="enum"),K=S.k.filter(k=>k.r===r),ov=kOver(K),n=x=>"<td class='n'>"+x+"</td>",mm=x=>x==null?"–":Math.round(x);
+  const rows=en.map(w=>{const mine=K.filter(k=>k.by===w.id),done=mine.filter(k=>k.st==="done"),du=done.map(kDur).filter(x=>x!=null),fl=done.filter(k=>kFlags(k,ov).length).length,
+      todo=S.ks.filter(s=>s.r===r&&s.enumId===w.id&&!kDone(s)).length,raw=done.flatMap(k=>k.bp.raw?k.bp.raw.flat():[]),zero=raw.length>=30?pct(raw.filter(x=>x%10===0).length,raw.length):null,
+      days={};done.forEach(k=>days[k.d]=(days[k.d]||0)+1);
+    return "<tr><td>"+esc(w.name)+"</td>"+n("<b>"+done.length+"</b>")+n(mine.length-done.length)+n(todo)+n(mm(du.length?Math.min(...du):null))+n(mm(du.length?du.reduce((a,b)=>a+b,0)/du.length:null))+n(mm(du.length?Math.max(...du):null))+
+      n(done.length?Math.max(...Object.values(days)):"–")+n(fl?"<b>"+fl+"</b> ("+pct(fl,done.length)+"%)":"0")+n(zero==null?'<span class="muted">too few</span>':zero>30?"<b>"+zero+"%</b>":zero+"%")+"</tr>";});
+  return '<div class="card"><h3>By pair, '+esc(KRL(r))+"</h3>"+tbl(["Pair","#Done","#Refused","#To do","#Shortest (min)","#Average (min)","#Longest (min)","#Most in one day","#Flagged interviews","#Readings ending in 0"],rows)+
+    '<p class="small muted">Times run from consent to saving. The full interview takes about 30 to 35 minutes. An interview is flagged when it took under '+KQT.mins+" minutes; when a section of "+KQT.minQ+" or more questions averaged under "+KQT.perQ+" seconds a question (too fast to read the question and hear the answer); when the three blood pressure readings and the waist took under "+KQT.kSec/60+" minutes (the readings are 3 minutes apart); when all 12 statements got the same answer; when the three readings were identical; or when an interview started before the same pair's previous one ended. One flag can have an innocent cause, such as a respondent who answers quickly. Several flags on one pair call for a supervised re-interview of a few of its households.</p></div>";}
+
+/* ---------- a filled interview ---------- */
+function kAns(Q,v){if(v==null)return"";if(Q[3]==="num")return esc(v);if(Q[3]==="tm")return (+v.h||0)+" h "+(+v.m||0)+" min";
+  const lab=c=>{const o=Q[4].find(x=>x[0]===c);return o?o[1]:c;};return esc(Q[3]==="mul"?(v||[]).map(lab).join("; "):lab(v));}
+function kView(k){const p=IX.p[k.p]||{name:"(removed)"},h=IX.hh[k.hh]||{no:"?"},w=IX.w[k.by]||{name:k.by},f=kFlags(k,kOver(S.k.filter(x=>x.r===k.r)));
+  let o='<div class="row noprint"><button class="link" data-kv="">‹ All interviews</button></div><h1>'+esc(p.name)+' <span class="muted small">'+(k.sex==="F"?"woman":"man")+", "+(k.age||"")+" years</span></h1>"+
+    '<p class="muted">'+esc(KRL(k.r))+" · household "+esc(h.no)+" · "+esc(w.name)+" · "+fmtD(k.d)+(k.t?" · "+kClock(k.t.a)+" to "+kClock(k.t.b)+" ("+Math.round(kDur(k))+" min)":"")+"</p>";
+  if(k.st!=="done")return o+'<div class="note">Refused the interview.</div>';
+  o+=f.length?'<div class="note warn"><b>Flags:</b> '+f.map(esc).join("; ")+"</div>":'<div class="note good">No flags.</div>';
+  for(const [c,name] of KSEC){const sec=k.t&&k.t.sec[c]!=null?' <span class="muted small">'+(k.t.sec[c]>=60?Math.floor(k.t.sec[c]/60)+" min "+(k.t.sec[c]%60)+" s":k.t.sec[c]+" s")+"</span>":"";
+    if(c==="K"){const b=k.bp;o+='<div class="card"><h3>K. Measurements'+sec+"</h3><p>"+(b.cz?"Census readings used: average "+b.s+"/"+b.di:"Readings "+(b.raw||[]).map(r=>r[0]+"/"+r[1]).join(", ")+"; average of 2 and 3: <b>"+b.s+"/"+b.di+"</b>")+". Waist "+(k.waist||"–")+" cm.</p></div>";continue;}
+    const L=KQ.filter(Q=>Q[1]===c&&k.a[Q[0]]!=null);if(!L.length)continue;
+    o+='<div class="card"><h3>'+c+". "+esc(name)+sec+"</h3>"+tbl(["","Question","Answer"],L.map(Q=>"<tr><td class='muted'>"+Q[0]+"</td><td>"+esc(Q[2].replace("[condition]",kCond(k.a)))+"</td><td><b>"+kAns(Q,k.a[Q[0]])+"</b></td></tr>"))+"</div>";}
+  return o;}
+
+/* ---------- the KPC survey tab ---------- */
+function vKpcAdmin(){
+  if(UI.kv==="form")return '<div class="row noprint"><button class="link" data-kv="">‹ KPC survey</button></div>'+kForm();
+  if(UI.kv){const k=S.k.find(x=>x.id===UI.kv);if(k)return kView(k);UI.kv=null;}
+  const rs=["base","r1","r2","r3","r4"].filter(r=>S.ks.some(s=>s.r===r));
+  let o="<h1>KPC survey</h1><p class='muted'>The interviews done by the Enumerator pairs, and a check on the quality of each pair's work. The results are on the Reports page; the sample and the dates are in Settings."+(live()?"":" Example data.")+"</p>"+
+    '<div class="row"><button data-kv="form">View the questionnaire</button><button data-kv="form" data-kp2="1">Print the blank form</button></div>';
+  if(!rs.length)return o+'<div class="note">No interview has been assigned yet.</div>';
+  const r=rs.includes(UI.kr)?UI.kr:rs[rs.length-1];
+  o+='<div class="seg" style="margin-block:10px">'+rs.map(x=>'<button data-kr="'+x+'" class="'+(x===r?"on":"")+'">'+KRL(x)+"</button>").join("")+"</div>"+kpcQuality(r);
+  const K=S.k.filter(k=>k.r===r),ov=kOver(K),en=S.w.filter(w=>w.role==="enum"),pr=UI.kpr||"",fo=UI.kfo!==false;
+  let L=K.filter(k=>!pr||k.by===pr).map(k=>({k,f:kFlags(k,ov)}));if(fo)L=L.filter(x=>x.f.length);
+  L.sort((x,y)=>(y.k.d>x.k.d?1:y.k.d<x.k.d?-1:0)||((y.k.t||{}).a||0)-((x.k.t||{}).a||0));
+  o+='<div class="card"><h3>Interviews</h3><div class="row"><select data-kpr="1"><option value="">All pairs</option>'+en.map(w=>'<option value="'+w.id+'"'+(w.id===pr?" selected":"")+">"+esc(w.name)+"</option>").join("")+"</select>"+
+    '<div class="seg"><button data-kfo="1" class="'+(fo?"on":"")+'">Flagged only</button><button data-kfo="0" class="'+(fo?"":"on")+'">All</button></div></div>';
+  o+=L.length?tbl(["Date","Time","Pair","Respondent","#Minutes","Flags",""],L.slice(0,200).map(({k,f})=>"<tr><td>"+fmtD(k.d)+"</td><td>"+(k.t?kClock(k.t.a):"")+"</td><td>"+esc((IX.w[k.by]||{}).name||k.by)+"</td><td>"+esc((IX.p[k.p]||{}).name||"")+(k.st==="ref"?' <span class="muted">refused</span>':"")+"</td><td class='n'>"+(kDur(k)!=null?Math.round(kDur(k)):"")+"</td><td class='small'>"+f.map(esc).join("; ")+'</td><td><button class="link" data-kv="'+k.id+'">View</button></td></tr>'))+(L.length>200?'<p class="small muted">The first 200 of '+L.length+". Choose a pair to see fewer.</p>":""):'<p class="muted">'+(fo?"No flagged interview.":"No interview yet.")+"</p>";
+  return o+"</div>";}
+
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.kprint){window.print();return;}
+  if(d.kv!==undefined){UI.kv=d.kv||null;render();if(d.kp2)setTimeout(()=>window.print(),300);return;}
+  if(d.kr){UI.kr=d.kr;UI.keep=true;return render();}
+  if(d.kfo){UI.kfo=d.kfo==="1";UI.keep=true;return render();}});
+document.addEventListener("change",e=>{const d=e.target.dataset;if(d.kpr){UI.kpr=e.target.value;UI.keep=true;render();}});
+
+/* ---------- example timings ---------- */
+function kpcSeedT(){const R=rng(1128),per={B:30,C:70,S:15,D:25,E:35,F:30,G:25,H:25,I:40},slot={},pace={e1:1.05,e2:1.15,e3:.95};
+  const L=S.k.filter(k=>k.st==="done").sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:0);
+  for(const k of L){const fast=k.by==="e3"&&R()<.11,sec={};
+    for(const [c] of KSEC){if(c==="K")continue;const n=kNq(k,c);if(!n)continue;
+      sec[c]=Math.round(n*(fast?(c==="S"?2.5+R():7+R()*7):per[c]*(pace[k.by]||1)*(.75+R()*.5)));}
+    sec.K=k.bp.cz?Math.round(fast?40:70+R()*40):Math.round(fast?150+R()*60:400+R()*120);
+    if(fast&&R()<.5)for(const c in KRIGHT)k.a[c]="T";
+    if(fast&&k.bp.raw){const s0=Math.round(k.bp.s/10)*10,d0=Math.round(k.bp.di/10)*10;k.bp.raw=[[s0,d0],[s0,d0],[s0,d0]];k.bp.s=s0;k.bp.di=d0;}
+    const key=k.by+k.d,dur=Object.values(sec).reduce((a,b)=>a+b,0)*1000,a=slot[key]||Date.parse(k.d+"T09:00:00")+Math.floor(R()*40)*60000;
+    k.t={a,b:a+dur,sec};slot[key]=a+dur+(10+Math.floor(R()*20))*60000;}
+  // one interview logged while the pair's previous one was still under way
+  const e3=L.filter(k=>k.by==="e3"&&k.r==="r1");for(let i=1;i<e3.length;i++)if(e3[i].d===e3[i-1].d){const dur=e3[i].t.b-e3[i].t.a;e3[i].t.a=e3[i-1].t.b-8*60000;e3[i].t.b=e3[i].t.a+dur;break;}}
 /* ---------- live mode: sign-in, records kept on the tablet, sync with the server ----------
    The example data never touches the server. In live mode every record is stored on the tablet
    (IndexedDB), so it survives closing the app and works offline, and is sent to the Supabase

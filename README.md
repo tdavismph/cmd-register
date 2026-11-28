@@ -2,7 +2,15 @@
 
 A home visit register with built-in counselling pages for hypertension and diabetes (cardiometabolic disease, CMD). It is written for the Salvation Army and Impact Global Health Alliance (IGHA) demonstration of the census-based, impact-oriented approach with Care Groups (CBIO+) in urban Ghana.
 
-Build 0.32. The app opens on a welcome screen with two choices:
+Build 0.33. The app opens on a welcome screen with two choices:
+
+**New in build 0.33: seeing, printing and supervising the KPC.**
+
+- **KPC form (Enumerators)** and **View the questionnaire (Administrator, Promoters):** the whole questionnaire on one page, with every skip rule written out ("Ask if G1 = Yes"), and a button that prints it as a blank paper form.
+- **KPC survey tab (Administrator, Promoters):** every interview can be opened and read, with the time spent in each section.
+- **Quality check by pair:** interviews done, refused and still to do; shortest, average and longest interview; most interviews in one day; share of readings ending in 0; and the number of flagged interviews. An interview is flagged when it took under 15 minutes, when a section of four or more questions averaged under 4 seconds a question, when the three readings and the waist took under 4 minutes, when all twelve statements got the same answer, when the three readings were identical, or when it started before the pair's previous interview ended. The thresholds are in `KQT` in `src/kpcq.js`.
+- The tablet now records when each interview started and ended and the seconds spent in each section. Interviews saved under build 0.32 have no times and are not flagged for speed.
+- No server change: the times travel inside the interview record.
 
 **New in build 0.32: the KPC survey.** KPC stands for Knowledge, Practice and Coverage. It is an independent survey by the census Enumerators of one adult aged 35 to 79 in each sampled household, chosen at random by the app. The questionnaire (about 32 to 36 minutes) follows "CBIO+ CMD Register KPC: proposed 40-minute questionnaire" (28 November 2026): WHO STEPS and GPAQ items on tobacco, alcohol, diet, physical activity and the history of raised blood pressure and diabetes; care for diagnosed conditions; knowledge questions and twelve true-or-false statements on common beliefs (answered True, False or Don't know); three blood pressure readings and the waist. There is no blood sugar test.
 - **Baseline during the census.** When the Administrator turns it on in Settings, every nth completed census household with an adult aged 35 to 79 is chosen (counted for each census pair from a different starting point), and the interview opens as soon as the census record is saved. The interval comes from the number of interviews wanted (a slider, 300 by default), the households expected in the census and the share with an adult aged 35 to 79. At the baseline the census blood pressure readings can be used.

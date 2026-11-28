@@ -111,6 +111,7 @@ const kpcDue=()=>{const K=KPC();return K.rounds.map((d,i)=>d&&!K.drawn["r"+(i+1)
 /* ---------- the interview ---------- */
 function kpcStart(s){const p=IX.p[s.p],cz=p.bp.find(b=>b.src==="census"&&b.d===TODAY);
   UI.F={kp:1,s:s.id,step:"intro",a:{},bp:[["",""],["",""],["",""]],useCz:cz?null:"n",waist:"",here:null,tried:false,hist:[]};UI.mode="kpc";}
+const kTick=F=>{if(!F.t0)return;const n=Date.now();if(F.step!=="intro")F.ts[F.step]=(F.ts[F.step]||0)+Math.round((n-F.tsec)/1000);F.tsec=n;}; // seconds spent in each section, for the quality check
 const kSecs=F=>KSEC.map(x=>x[0]).filter(c=>c==="K"||KQ.some(q=>q[1]===c&&kAsked(q,F.a)));
 function kMissing(F){if(F.step==="K"){if(F.useCz==="y")return !(+F.waist>=40);const r=F.bp;return !(r.every(x=>+x[0]>=60&&+x[1]>=30))||!(+F.waist>=40);}
   return KQ.filter(q=>q[1]===F.step&&kAsked(q,F.a)).some(q=>{const v=F.a[q[0]];return q[3]==="mul"?!(v&&v.length):q[3]==="tm"?!(v&&(+v.h>0||+v.m>0)):v==null||v==="";});}
@@ -146,7 +147,7 @@ function kpcSave(st){const F=UI.F,s=S.ks.find(x=>x.id===F.s),p=IX.p[s.p];
   if(st!=="done"){if(st==="ref")S.k.push({id:uid("k"),s:s.id,r:s.r,hh:s.hh,p:s.p,by:UI.who,d:TODAY,st:"ref"});UI.note=[st==="ref"?"Saved as refused.":"Kept on your list for a call-back.",""];UI.F=null;UI.mode=null;UI.tab="census";return render();}
   const cz=p.bp.find(b=>b.src==="census"&&b.d===TODAY),bp=F.useCz==="y"&&cz?{s:cz.s,di:cz.di,cz:true}:(m=>({s:m[0],di:m[1],raw:F.bp.map(x=>[+x[0],+x[1]])}))(kMean(F.bp));
   const a={};for(const q of KQ)if(kAsked(q,F.a)&&F.a[q[0]]!=null)a[q[0]]=F.a[q[0]];
-  S.k.push({id:uid("k"),s:s.id,r:s.r,hh:s.hh,p:s.p,by:UI.who,d:TODAY,st:"done",sex:p.sex,age:p.age,a,bp,waist:+F.waist});
+  S.k.push({id:uid("k"),s:s.id,r:s.r,hh:s.hh,p:s.p,by:UI.who,d:TODAY,st:"done",sex:p.sex,age:p.age,a,bp,waist:+F.waist,t:{a:F.t0,b:Date.now(),sec:F.ts}});
   // a very high reading measured now is referred, as at the census; a raised one gets the paper slip
   if(!bp.cz){const d=decide(p,bp.s,bp.di,[],p.preg,false);if(d&&(d.urg===1||d.urg===2)&&!S.ref.some(r=>r.p===p.id&&refOpen(r)))S.ref.push({id:uid("r"),p:p.id,d:TODAY,by:UI.who,code:d.code,urg:d.urg,src:"kpc"});}
   UI.note=["KPC interview saved for "+p.name+".","good"];UI.F=null;UI.mode=null;UI.tab="census";render();}
@@ -159,10 +160,10 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   if(d.km){const arr=F.a[d.km]=F.a[d.km]||[];if(d.v==="Z"){F.a[d.km]=arr.includes("Z")?[]:["Z"];}else{const z=arr.indexOf("Z");if(z>=0)arr.splice(z,1);const j=arr.indexOf(d.v);if(j>=0)arr.splice(j,1);else arr.push(d.v);}UI.keep=true;return render();}
   if(d.kf){F[d.kf]=F[d.kf]===d.v?null:d.v;UI.keep=true;return render();}
   if(d.kact==="quit"){if(confirm("Stop and lose this interview? The household stays on your list.")){UI.F=null;UI.mode=null;}return render();}
-  if(d.kact==="back"){const p=F.hist.pop();if(p==null){UI.F=null;UI.mode=null;}else F.step=p;F.tried=false;return render();}
-  if(d.kact==="next"){if(F.step==="intro"){if(!F.here){F.tried=true;UI.keep=true;return render();}if(F.here!=="y")return kpcSave(F.here==="r"?"ref":"cb");F.hist.push("intro");F.step=kSecs(F)[0];F.tried=false;return render();}
+  if(d.kact==="back"){kTick(F);const p=F.hist.pop();if(p==null){UI.F=null;UI.mode=null;}else F.step=p;F.tried=false;return render();}
+  if(d.kact==="next"){if(F.step==="intro"){if(!F.here){F.tried=true;UI.keep=true;return render();}if(F.here!=="y")return kpcSave(F.here==="r"?"ref":"cb");F.t0=F.tsec=Date.now();F.ts={};F.hist.push("intro");F.step=kSecs(F)[0];F.tried=false;return render();}
     if(kMissing(F)){F.tried=true;UI.keep=true;return render();}
-    if(F.step==="K")return kpcSave("done");
+    kTick(F);if(F.step==="K")return kpcSave("done");
     const sc=kSecs(F);F.hist.push(F.step);F.step=sc[sc.indexOf(F.step)+1];F.tried=false;return render();}});
 document.addEventListener("input",e=>{const el=e.target,d=el.dataset,F=UI.F;
   if(d.kn){const K=KPC();if(d.kn==="n")K.n=Math.max(50,+el.value||300);else if(d.kn==="size")K.size=Math.max(100,+el.value||0);else if(d.kn==="share")K.share=Math.min(1,Math.max(.05,(+el.value||0)/100));else if(d.kn.startsWith("r"))K.rounds[+d.kn.slice(1)]=el.value;CFG.kpc=K;const iv=$("#kint");if(iv)iv.textContent=kInt();const nv=$("#knv");if(nv)nv.textContent=K.n;return;}
