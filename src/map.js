@@ -134,7 +134,7 @@ const mapField=r=>r==="ln"||r==="lnt";   // Leader Neighbors and Trainers: their
 const mapsUrl=g=>"https://www.google.com/maps/search/?api=1&query="+g.lat+","+g.lon;
 function mapItems(){const r=me().role,ids=scope(),full=mapFull(r),out=[],seen={};
   for(const h of S.hh){const g=h.cen&&h.cen.gps;if(!g||(h.pend&&(h.pend.st==="no"||(mapField(r)&&(h.pend.adm||h.pend.to)))))continue;const own=(IX.w[h.ln]||{}).role;
-    if(!(r==="admin"||r==="clinic"||(r==="prom"&&(own==="enum"||ids.has(h.ln)))||(r==="enum"&&h.ln===UI.who)||(mapField(r)&&ids.has(h.ln))))continue;
+    if(!(r==="admin"||r==="clinic"||(r==="prom"&&(own==="enum"||ids.has(h.ln)))||(r==="sup"&&own==="enum")||(r==="enum"&&h.ln===UI.who)||(mapField(r)&&ids.has(h.ln))))continue;
     const ps=(IX.hhP[h.id]||[]).filter(alive),H=ps.some(p=>p.htn.dx),D=ps.some(p=>p.dm.dx),st=h.cen.st;
     let cls=st==="vac"?"vac":st!=="done"?"open":mapField(r)?(hhMonthly(h)?"mon":"none"):!full?"none":H&&D?"both":H?"htn":D?"dm":"none";
     const key=g.lat.toFixed(5)+","+g.lon.toFixed(5),n=seen[key]=(seen[key]||0)+1,a=n>1?(n-2)*2.4:0;   // houses at the same spot are fanned out a little

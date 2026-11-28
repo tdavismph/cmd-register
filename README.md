@@ -2,7 +2,11 @@
 
 A home visit register with built-in counselling pages for hypertension and diabetes (cardiometabolic disease, CMD). It is written for the Salvation Army and Impact Global Health Alliance (IGHA) demonstration of the census-based, impact-oriented approach with Care Groups (CBIO+) in urban Ghana.
 
-Build 0.33. The app opens on a welcome screen with two choices:
+Build 0.34. The app opens on a welcome screen with two choices:
+
+**New in build 0.34: the Survey supervisor.** A new role for the person who supervises the Enumerator pairs. She sees three things and records nothing: the KPC survey tab (every interview, and the quality check by pair), the Census progress page, and the census map without the colours for conditions. The Administrator adds her on the Workers page. The Promoters no longer have the KPC survey tab, because a Promoter should not supervise a survey that measures her own Care Groups; they still see the results on the Reports page. Each sampled household now carries a copy of the respondent's name and household number, so that the supervisor can read interviews from later rounds without receiving the households of the Leader Neighbors.
+
+- **Server:** run `server/update-0.34.sql` in the Supabase project `cmd-register`. Until it is run, a Survey supervisor cannot be added.
 
 **New in build 0.33: seeing, printing and supervising the KPC.**
 

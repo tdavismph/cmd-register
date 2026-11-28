@@ -27,7 +27,7 @@ create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists public.cmd_workers (
   id           text primary key,
-  role         text not null check (role in ('admin','clinic','prom','lnt','ln','enum')),
+  role         text not null check (role in ('admin','clinic','prom','lnt','ln','enum','sup')),
   name         text not null,
   lnt_id       text,            -- for a Leader Neighbor: her Trainer
   prom_id      text,            -- for a Trainer: her Promoter
@@ -175,7 +175,7 @@ begin
     if coalesce(p_pin, '') <> '' or not w.active then delete from public.cmd_sessions where worker_id = v_id; end if;
     return jsonb_build_object('ok', true, 'worker', public.cmd_worker_json(w, true));
   end if;
-  if v_role not in ('clinic', 'prom', 'lnt', 'ln', 'enum') or coalesce(trim(p_worker->>'name'), '') = '' or coalesce(length(p_pin), 0) < 6
+  if v_role not in ('clinic', 'prom', 'lnt', 'ln', 'enum', 'sup') or coalesce(trim(p_worker->>'name'), '') = '' or coalesce(length(p_pin), 0) < 6
      or coalesce(length(trim(p_worker->>'code')), 0) < 3 then return jsonb_build_object('ok', false, 'error', 'bad_input'); end if;
   if v_role = 'lnt' then   -- a Trainer: belongs to a Promoter and leads a new Care Group
     v_prom := p_worker->>'prom';
@@ -308,7 +308,9 @@ begin
     into out_
     from (select * from public.cmd_records t
            where t.seq > p_since
-             and (me.role = 'admin' or (me.role = 'clinic' and t.ty not in ('k', 'ks')) or (me.role = 'prom' and (t.prom = me.id or (t.ty in ('hh', 'p', 'v', 'ref', 'k', 'ks') and exists (select 1 from public.cmd_workers w where w.id = t.ln and w.role = 'enum')))) or (me.role = 'lnt' and t.lnt = me.id) or (me.role in ('ln', 'enum') and t.ln = me.id))
+             and (me.role = 'admin' or (me.role = 'clinic' and t.ty not in ('k', 'ks')) or (me.role = 'prom' and (t.prom = me.id or (t.ty in ('hh', 'p', 'v', 'ref', 'k', 'ks') and exists (select 1 from public.cmd_workers w where w.id = t.ln and w.role = 'enum')))) or (me.role = 'lnt' and t.lnt = me.id) or (me.role in ('ln', 'enum') and t.ln = me.id)
+                  -- a Survey supervisor reads the KPC records and the census households not yet given to a Leader Neighbor, and nothing else
+                  or (me.role = 'sup' and (t.ty in ('k', 'ks') or (t.ty in ('hh', 'p') and exists (select 1 from public.cmd_workers w where w.id = t.ln and w.role = 'enum')))))
            order by t.seq limit 1000) q;
   return out_;
 end $$;

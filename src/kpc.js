@@ -94,14 +94,14 @@ function kpcBasePick(h){const K=KPC();if(!K.base||!h||!h.cen||h.cen.st!=="done")
   const k=kInt(),me_=h.cen.by,n=S.hh.filter(x=>x.cen&&x.cen.by===me_&&x.cen.st==="done"&&(IX.hhP[x.id]||[]).some(kElig)).length;
   if((n+kHash(me_))%k!==0)return null;
   const p=el[Math.floor(Math.random()*el.length)];   // one adult chosen at random, never "whoever answers the door"
-  const s={id:uid("ks"),r:"base",hh:h.id,p:p.id,enumId:me_,d:TODAY};S.ks.push(s);return s;}
+  const s={id:uid("ks"),r:"base",hh:h.id,p:p.id,enumId:me_,d:TODAY,nm:p.name,no:h.no};/* nm, no: a copy of the name and household number, for the Survey supervisor */S.ks.push(s);return s;}
 // later rounds: a simple random sample of households with an adult aged 35 to 79, shared among the census pairs
 function kpcDraw(i){const K=KPC(),r="r"+(i+1);if(K.drawn[r])return;
   const ens=S.w.filter(w=>w.role==="enum"&&w.active!==false);if(!ens.length){UI.note=["Add at least one census pair on the Workers page first.","bad"];return;}
   const fr=S.hh.filter(h=>h.cen&&h.cen.st==="done"&&(IX.hhP[h.id]||[]).some(kElig)).slice();
   for(let j=fr.length-1;j>0;j--){const t=Math.floor(Math.random()*(j+1));[fr[j],fr[t]]=[fr[t],fr[j]];}
   const hs=fr.slice(0,Math.min(K.n,fr.length));
-  hs.forEach((h,j)=>{const el=(IX.hhP[h.id]||[]).filter(kElig),p=el[Math.floor(Math.random()*el.length)];S.ks.push({id:uid("ks"),r,hh:h.id,p:p.id,enumId:ens[j%ens.length].id,d:TODAY});});
+  hs.forEach((h,j)=>{const el=(IX.hhP[h.id]||[]).filter(kElig),p=el[Math.floor(Math.random()*el.length)];S.ks.push({id:uid("ks"),r,hh:h.id,p:p.id,enumId:ens[j%ens.length].id,d:TODAY,nm:p.name,no:h.no});});
   CFG.kpc=Object.assign(KPC(),{drawn:Object.assign({},K.drawn,{[r]:TODAY})});
   UI.note=["Sample drawn for round "+(i+1)+": "+hs.length+" households, shared among "+ens.length+" census pair"+(ens.length>1?"s":"")+".","good"];}
 const kDone=s=>S.k.some(k=>k.s===s.id&&(k.st==="done"||k.st==="ref"));

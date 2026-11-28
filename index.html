@@ -562,12 +562,13 @@ const UI={who:"adm",tab:null,hh:null,pid:null,F:null,mode:null,area:"all",q:"",a
 const me=()=>IX.w[UI.who];
 const TABS={ln:[["today","Today"],["hhs","Households"],["cmap","Map"],["group","Group lesson"],["reports","My results"],["pages","Counselling pages"],["account","Account"]],
   lnt:[["coach","My Care Group"],["refs","Referrals"],["hhs","Households"],["cmap","Map"],["reports","Results"],["pages","Counselling pages"],["account","Account"]],
-  prom:[["screen","Screening day"],["recheck","BP re-checks"],["cmap","Census map"],["refs","Referrals"],["coach","Quality"],["reports","Reports"],["kpc","KPC survey"],["compare","Care Groups compared"],["pages","Counselling pages"],["account","Account"]],
+  prom:[["screen","Screening day"],["recheck","BP re-checks"],["cmap","Census map"],["refs","Referrals"],["coach","Quality"],["reports","Reports"],["compare","Care Groups compared"],["pages","Counselling pages"],["account","Account"]],
   clinic:[["refs","Referrals"],["patients","Patients"],["cmap","Census map"],["reports","Reports"],["pages","Counselling pages"],["account","Account"]],
   admin:[["reports","Reports"],["compare","Care Groups compared"],["refs","Referrals"],["cprog","Census"],["kpc","KPC survey"],["cmap","Census map"],["ngs","Neighbor Groups"],["workers","Workers"],["settings","Settings"],["pages","Counselling pages"]],
+  sup:[["kpc","KPC survey"],["cprog","Census"],["cmap","Census map"],["account","Account"]],   // Survey supervisor: reads the census and the KPC, and records nothing
   enum:[["census","Census"],["callbacks","Call-backs"],["kform","KPC form"],["cmap","Map"],["chelp","How to"],["account","Account"]]};
-const ROLE={admin:"Administrator",clinic:"Clinic",prom:"Promoter (CHO)",lnt:"Leader Neighbor Trainer",ln:"Leader Neighbor",enum:"Enumerator"};
-const lnsOf=w=>w.role==="ln"||w.role==="enum"?[w.id]:w.role==="lnt"?S.w.filter(x=>x.lnt===w.id).map(x=>x.id):w.role==="prom"&&live()?S.w.filter(x=>x.role==="ln"&&(IX.w[x.lnt]||{}).prom===w.id).map(x=>x.id):S.w.filter(x=>x.role==="ln").map(x=>x.id); // live: a Promoter sees only her Trainers' Care Groups, as on the server
+const ROLE={admin:"Administrator",clinic:"Clinic",prom:"Promoter (CHO)",lnt:"Leader Neighbor Trainer",ln:"Leader Neighbor",enum:"Enumerator",sup:"Survey supervisor"};
+const lnsOf=w=>w.role==="ln"||w.role==="enum"?[w.id]:w.role==="sup"?S.w.filter(x=>x.role==="enum").map(x=>x.id):w.role==="lnt"?S.w.filter(x=>x.lnt===w.id).map(x=>x.id):w.role==="prom"&&live()?S.w.filter(x=>x.role==="ln"&&(IX.w[x.lnt]||{}).prom===w.id).map(x=>x.id):S.w.filter(x=>x.role==="ln").map(x=>x.id); // live: a Promoter sees only her Trainers' Care Groups, as on the server
 function scope(){const w=me();let ids=lnsOf(w);if(UI.area!=="all"){if(UI.area.startsWith("cg"))ids=ids.filter(i=>IX.w[i].cg===+UI.area.slice(2));else if(ids.includes(UI.area))ids=[UI.area];}return new Set(ids);}
 const canVisit=()=>["ln","lnt"].includes(me().role);
 
@@ -959,12 +960,12 @@ function vCompare(){const T=CFG.targets,cgs=S.w.filter(w=>w.role==="lnt").sort((
       return "<tr><td>Care Group "+z.x.t.cg+'<div class="small muted">'+esc(z.x.t.name)+'</div></td><td style="width:55%"><div class="meter" style="height:16px"><i style="width:'+(z.p||0)+"%;background:var(--"+(bad?"bad":"accent")+')"></i>'+(target?'<b style="left:'+target+'%"></b>':"")+"</div></td><td class='n'><b>"+(z.p==null?"–":z.p+"%")+"</b></td><td class='n small muted'>"+(isScore?"":z.n+" of "+z.d)+"</td></tr>";}).join("")+"</table></div></div>";}
   return o;}
 function vWorkers(){if(live())return vWorkersLive();const g=r=>S.w.filter(w=>w.role===r);
-  return "<h1>Workers</h1><div class='card'>"+tbl(["Role","Name","Covers"],[...g("prom").map(w=>"<tr><td>Promoter (CHO)</td><td>"+esc(w.name)+"</td><td>"+g("lnt").filter(t=>t.prom===w.id).length+" Trainers</td></tr>"),...g("clinic").map(w=>"<tr><td>Clinic</td><td>"+esc(w.name)+"</td><td>All referrals</td></tr>"),...g("enum").map(w=>"<tr><td>Enumerator</td><td>"+esc(w.name)+"</td><td>Census: "+czHh(w.id).length+" households recorded</td></tr>"),...g("lnt").map(w=>"<tr><td>Leader Neighbor Trainer</td><td>"+esc(w.name)+"</td><td>Care Group "+w.cg+": "+lnsOf(w).length+" Leader Neighbors</td></tr>"),...g("ln").map(w=>"<tr><td>Leader Neighbor</td><td>"+esc(w.name)+"</td><td>Care Group "+w.cg+": "+(IX.lnH[w.id]||[]).length+" households, "+(IX.lnH[w.id]||[]).filter(hhMonthly).length+" on monthly visits</td></tr>")])+"</div>";}
+  return "<h1>Workers</h1><div class='card'>"+tbl(["Role","Name","Covers"],[...g("prom").map(w=>"<tr><td>Promoter (CHO)</td><td>"+esc(w.name)+"</td><td>"+g("lnt").filter(t=>t.prom===w.id).length+" Trainers</td></tr>"),...g("clinic").map(w=>"<tr><td>Clinic</td><td>"+esc(w.name)+"</td><td>All referrals</td></tr>"),...g("sup").map(w=>"<tr><td>Survey supervisor</td><td>"+esc(w.name)+"</td><td>Census and KPC survey: reads only</td></tr>"),...g("enum").map(w=>"<tr><td>Enumerator</td><td>"+esc(w.name)+"</td><td>Census: "+czHh(w.id).length+" households recorded</td></tr>"),...g("lnt").map(w=>"<tr><td>Leader Neighbor Trainer</td><td>"+esc(w.name)+"</td><td>Care Group "+w.cg+": "+lnsOf(w).length+" Leader Neighbors</td></tr>"),...g("ln").map(w=>"<tr><td>Leader Neighbor</td><td>"+esc(w.name)+"</td><td>Care Group "+w.cg+": "+(IX.lnH[w.id]||[]).length+" households, "+(IX.lnH[w.id]||[]).filter(hhMonthly).length+" on monthly visits</td></tr>")])+"</div>";}
 function vSettings(){const M=CFG.model,row=(l,v)=>"<tr><td>"+l+"</td><td class='n'>"+v+"</td></tr>";
   return "<h1>Settings</h1>"+modSettings()+unitSettings()+kpcSettings()+"<div class='card'><h3>Rules built into the visit (demonstration narrative, section 4.4)</h3>"+tbl(["Rule","#Value"],[row("Raised blood pressure","140/90 or more"),row("Refer promptly, with no warning sign","180/110 or more"),row("Pregnant: refer now","140/90 or more, one reading"),row("Pregnant: emergency","160/110 or more"),row("Never diagnosed: refer","raised on two days"),row("Already diagnosed: refer back","raised once, or off the medicine"),row("Any warning sign","emergency, same day"),row("Stroke or heart attack survivor","monthly visits; medicine question at every visit; emergency plan page at the first visit and every third visit after"),row("Survivor not taking the medicine every day, or with no medicine on the clinic's record","routine referral for a review of medicines"),row("Fingerstick blood sugar: emergency, same day",CFG.glu.emerg+" or more; "+CFG.glu.sick+" or more with a danger sign; below "+CFG.glu.vlow.toFixed(1)+"; below "+CFG.glu.low+" with a danger sign (mmol/L)"),row("Fingerstick blood sugar: low, give sugar and refer within days","below "+CFG.glu.low+" mmol/L"),row("No new routine referral after a facility visit","for "+CFG.noRefer+" days"),row("No new routine referral after a referral is closed as declined, unless the person is now willing","for "+CFG.declineWait+" days"),row("Re-check after a normal reading, and screening visits","every "+CFG.recheck+" days"),row("Fingerstick sugar raised (random / fasting)",CFG.glu.rand+" / "+CFG.glu.fast.toFixed(1)+" mmol/L"),row("African Diabetes Risk Score that counts as raised","above "+CFG.adrs.cut),row("Raised waist (men / women)",CFG.waist.M+" / "+CFG.waist.F+" cm")])+"<p class='small muted'>The blood pressure rules follow the narrative, which cites the WHO HEARTS and PEN protocols and the Ghana Standard Treatment Guidelines. The sugar values are the WHO diagnostic values. The risk score and waist values are drafts. The "+CFG.noRefer+"-day limit on routine referrals is a project decision (20 November 2026); emergencies, readings of 180/110 or more, pregnancy, foot sores and raised sugar screens are always referred. All need review by clinical staff in Ghana before field use.</p></div>"+
   "<div class='card'><h3>Assumptions for the modelled events averted</h3><div class='row'><label>Major cardiovascular events per 100 people with hypertension per year "+num("m.cvdRate",M.cvdRate,"",90)+"</label></div><div class='row'><label>Deaths per 100 people with hypertension per year "+num("m.deathRate",M.deathRate,"",90)+"</label></div><p class='small muted'>These are planning figures, not Ghanaian data. Replace them when a local source is agreed.</p></div>"+
   "<div class='card'><h3>Diabetes-risk flag</h3><div class='row'><label>African Diabetes Risk Score counted as raised when above "+num("a.cut",CFG.adrs.cut,"",90)+"</label>"+adrsInfo()+"</div><p class='small muted'>The score uses age, waist and hypertension (Mayige 2014; derived in Tanzania, Senegal and Guinea). An adult aged 35 or older with a raised score moves to monthly visits. The published cut-off for South Africa is 1.46. The project uses 3.5, so that each Leader Neighbor's monthly cohort stays near 12 people; neither value has been checked in Ghana. A higher cut-off flags fewer people. Every adult aged 35 or older has the fingerstick test whatever the score.</p></div>"+
-  (live()?startCard()+liveCard():"<div class='card'><h3>Data</h3><p class='small muted'>Build 0.33, example mode. All people and results are fictitious. Records entered here stay on this device until the page is closed, and nothing is sent to a server.</p></div>");}
+  (live()?startCard()+liveCard():"<div class='card'><h3>Data</h3><p class='small muted'>Build 0.34, example mode. All people and results are fictitious. Records entered here stay on this device until the page is closed, and nothing is sent to a server.</p></div>");}
 
 /* ---------- frame ---------- */
 function render(){const w=me(),y=window.scrollY;const tabs=TABS[w.role].filter(t=>t[0]!=="account"||live());if(!tabs.some(t=>t[0]===UI.tab))UI.tab=tabs[0][0];
@@ -975,7 +976,7 @@ function render(){const w=me(),y=window.scrollY;const tabs=TABS[w.role].filter(t
   const M={hh:vHh,person:vPerson,visit:vVisit,clinic:vClinic,event:vEvent,qivc:vQivc,addhh:vAddHh,fu:vFu,cz:vCz,kpc:vKpc,hv:vHv,mapsel:vMapSel};
   $("#app").innerHTML=(UI.mode?M[UI.mode]:V[UI.tab])();if(UI.keep){window.scrollTo(0,y);UI.keep=false;}else window.scrollTo(0,0);}
 function roleSel(){const g=(r,l)=>'<optgroup label="'+l+'">'+S.w.filter(w=>w.role===r).map(w=>'<option value="'+w.id+'">'+esc(r==="admin"?"Administrator":r==="clinic"?"Clinic":w.name+(w.cg?" (Care Group "+w.cg+")":""))+"</option>").join("")+"</optgroup>";
-  $("#role").innerHTML=g("admin","Administrator")+g("prom","Promoters (CHO)")+g("clinic","Clinic")+g("lnt","Leader Neighbor Trainers")+g("ln","Leader Neighbors")+g("enum","Enumerators (census)");$("#role").value=UI.who;}
+  $("#role").innerHTML=g("admin","Administrator")+g("prom","Promoters (CHO)")+g("clinic","Clinic")+g("lnt","Leader Neighbor Trainers")+g("ln","Leader Neighbors")+g("enum","Enumerators (census)")+g("sup","Survey supervisor");$("#role").value=UI.who;}
 function setPath(o,path,v){const k=path.split(".");for(let i=0;i<k.length-1;i++)o=o[k[i]];o[k[k.length-1]]=v;}
 document.addEventListener("click",e=>{const el=e.target.closest("button,[data-pid]");if(!el)return;const d=el.dataset;
   if(d.qa){UI.F.a[d.qa]=UI.F.a[d.qa]===+d.v?null:+d.v;if(UI.F.a[d.qa]==null)delete UI.F.a[d.qa];UI.keep=true;return render();}
@@ -1303,7 +1304,7 @@ const mapField=r=>r==="ln"||r==="lnt";   // Leader Neighbors and Trainers: their
 const mapsUrl=g=>"https://www.google.com/maps/search/?api=1&query="+g.lat+","+g.lon;
 function mapItems(){const r=me().role,ids=scope(),full=mapFull(r),out=[],seen={};
   for(const h of S.hh){const g=h.cen&&h.cen.gps;if(!g||(h.pend&&(h.pend.st==="no"||(mapField(r)&&(h.pend.adm||h.pend.to)))))continue;const own=(IX.w[h.ln]||{}).role;
-    if(!(r==="admin"||r==="clinic"||(r==="prom"&&(own==="enum"||ids.has(h.ln)))||(r==="enum"&&h.ln===UI.who)||(mapField(r)&&ids.has(h.ln))))continue;
+    if(!(r==="admin"||r==="clinic"||(r==="prom"&&(own==="enum"||ids.has(h.ln)))||(r==="sup"&&own==="enum")||(r==="enum"&&h.ln===UI.who)||(mapField(r)&&ids.has(h.ln))))continue;
     const ps=(IX.hhP[h.id]||[]).filter(alive),H=ps.some(p=>p.htn.dx),D=ps.some(p=>p.dm.dx),st=h.cen.st;
     let cls=st==="vac"?"vac":st!=="done"?"open":mapField(r)?(hhMonthly(h)?"mon":"none"):!full?"none":H&&D?"both":H?"htn":D?"dm":"none";
     const key=g.lat.toFixed(5)+","+g.lon.toFixed(5),n=seen[key]=(seen[key]||0)+1,a=n>1?(n-2)*2.4:0;   // houses at the same spot are fanned out a little
@@ -1626,7 +1627,7 @@ function vCProg(){const en=S.w.filter(w=>w.role==="enum"&&w.active!==false),all=
   return o;}
 
 /* example data: three pairs, with a few households for the first, so that the screens can be tried */
-function czSeed(){S.w.push({id:"e1",role:"enum",name:"Census pair A (example)"},{id:"e2",role:"enum",name:"Census pair B (example)"},{id:"e3",role:"enum",name:"Census pair C (example)"});
+function czSeed(){S.w.push({id:"e1",role:"enum",name:"Census pair A (example)"},{id:"e2",role:"enum",name:"Census pair B (example)"},{id:"e3",role:"enum",name:"Census pair C (example)"},{id:"sv1",role:"sup",name:"Survey supervisor (example)"});
   // positions of real buildings in Nima (from the built-in map), so that the example squares sit on the map
   const XY={e1:[[5.58221,-0.19893],[5.5822,-0.1989],[5.58234,-0.19906],[5.58217,-0.19882],[5.58199,-0.19896],[5.58215,-0.19878],[5.58204,-0.19882],[5.58215,-0.19876],[5.5823,-0.19878],[5.58231,-0.19925],[5.58223,-0.19872],[5.58197,-0.19882],[5.5824,-0.19922],[5.58213,-0.19869],[5.58189,-0.19883],[5.58242,-0.19932],[5.5819,-0.19925],[5.5825,-0.19925],[5.58182,-0.19914],[5.5821,-0.1986],[5.58193,-0.19868],[5.58179,-0.1989],[5.58212,-0.19942],[5.58263,-0.19908],[5.58176,-0.199],[5.58226,-0.19856],[5.58209,-0.19944],[5.58208,-0.19855],[5.58187,-0.19866],[5.58172,-0.19895],[5.58176,-0.1992],[5.58255,-0.19866],[5.58221,-0.19851],[5.58255,-0.19935]],e2:[[5.58609,-0.19657],[5.58612,-0.19652],[5.58604,-0.19637],[5.58597,-0.19667],[5.5861,-0.19665],[5.58616,-0.19658],[5.58614,-0.19634],[5.5861,-0.19668],[5.58582,-0.19663],[5.58611,-0.19672],[5.58598,-0.19675],[5.58605,-0.19676],[5.58624,-0.19663],[5.58578,-0.19668],[5.58607,-0.19622],[5.58629,-0.19649]]};
   const y=addD(TODAY,-1),mk=(ln,k,d,st,head,lm,acc,people,extra)=>{const h={id:"hc"+ln+k,ln,no:"C-"+ln.toUpperCase()+"-"+String(k).padStart(3,"0"),head,nhis:k%2===0,topics:[],reg:d,cen:Object.assign({st,d,by:ln,gps:acc&&XY[ln][k-1]?{lat:XY[ln][k-1][0],lon:XY[ln][k-1][1],acc,t:0}:null,lm,ph:"",kids:k%4,tries:1},extra||{})};
@@ -2162,14 +2163,14 @@ function kpcBasePick(h){const K=KPC();if(!K.base||!h||!h.cen||h.cen.st!=="done")
   const k=kInt(),me_=h.cen.by,n=S.hh.filter(x=>x.cen&&x.cen.by===me_&&x.cen.st==="done"&&(IX.hhP[x.id]||[]).some(kElig)).length;
   if((n+kHash(me_))%k!==0)return null;
   const p=el[Math.floor(Math.random()*el.length)];   // one adult chosen at random, never "whoever answers the door"
-  const s={id:uid("ks"),r:"base",hh:h.id,p:p.id,enumId:me_,d:TODAY};S.ks.push(s);return s;}
+  const s={id:uid("ks"),r:"base",hh:h.id,p:p.id,enumId:me_,d:TODAY,nm:p.name,no:h.no};/* nm, no: a copy of the name and household number, for the Survey supervisor */S.ks.push(s);return s;}
 // later rounds: a simple random sample of households with an adult aged 35 to 79, shared among the census pairs
 function kpcDraw(i){const K=KPC(),r="r"+(i+1);if(K.drawn[r])return;
   const ens=S.w.filter(w=>w.role==="enum"&&w.active!==false);if(!ens.length){UI.note=["Add at least one census pair on the Workers page first.","bad"];return;}
   const fr=S.hh.filter(h=>h.cen&&h.cen.st==="done"&&(IX.hhP[h.id]||[]).some(kElig)).slice();
   for(let j=fr.length-1;j>0;j--){const t=Math.floor(Math.random()*(j+1));[fr[j],fr[t]]=[fr[t],fr[j]];}
   const hs=fr.slice(0,Math.min(K.n,fr.length));
-  hs.forEach((h,j)=>{const el=(IX.hhP[h.id]||[]).filter(kElig),p=el[Math.floor(Math.random()*el.length)];S.ks.push({id:uid("ks"),r,hh:h.id,p:p.id,enumId:ens[j%ens.length].id,d:TODAY});});
+  hs.forEach((h,j)=>{const el=(IX.hhP[h.id]||[]).filter(kElig),p=el[Math.floor(Math.random()*el.length)];S.ks.push({id:uid("ks"),r,hh:h.id,p:p.id,enumId:ens[j%ens.length].id,d:TODAY,nm:p.name,no:h.no});});
   CFG.kpc=Object.assign(KPC(),{drawn:Object.assign({},K.drawn,{[r]:TODAY})});
   UI.note=["Sample drawn for round "+(i+1)+": "+hs.length+" households, shared among "+ens.length+" census pair"+(ens.length>1?"s":"")+".","good"];}
 const kDone=s=>S.k.some(k=>k.s===s.id&&(k.st==="done"||k.st==="ref"));
@@ -2353,7 +2354,7 @@ function kpcSeed(){const R=rng(20261128),pick=a=>a[Math.floor(R()*a.length)],ens
   // two interviews of the new round are still to do, so the example census pair has a list
   S.ks.push({id:"ksx1",r:"r1",hh:"hce12",p:(IX.hhP.hce12||[{id:""}])[0].id,enumId:"e1",d:addD(TODAY,-40)});}
 /* KPC survey: the questionnaire on screen and on paper, the filled interviews, and a check on each Enumerator pair's work.
-   Seen by the Administrator and the Promoters (KPC survey tab). Enumerators see the blank questionnaire (KPC form tab). */
+   Seen by the Administrator and the Survey supervisor (KPC survey tab). Enumerators see the blank questionnaire (KPC form tab). */
 
 // the skip rules as written on the questionnaire; the tablet applies them through the 6th item of each KQ entry
 const KSKIP={D4:"D3 = Yes",E2:"E1 is 1 or more",E4:"E3 is 1 or more",F2:"F1 = Yes",F3:"F1 = Yes",F5:"F4 = Yes",F6:"F4 = Yes",F8:"F7 = Yes",F9:"F7 = Yes",
@@ -2410,7 +2411,8 @@ function kpcQuality(r){const en=S.w.filter(w=>w.role==="enum"),K=S.k.filter(k=>k
 /* ---------- a filled interview ---------- */
 function kAns(Q,v){if(v==null)return"";if(Q[3]==="num")return esc(v);if(Q[3]==="tm")return (+v.h||0)+" h "+(+v.m||0)+" min";
   const lab=c=>{const o=Q[4].find(x=>x[0]===c);return o?o[1]:c;};return esc(Q[3]==="mul"?(v||[]).map(lab).join("; "):lab(v));}
-function kView(k){const p=IX.p[k.p]||{name:"(removed)"},h=IX.hh[k.hh]||{no:"?"},w=IX.w[k.by]||{name:k.by},f=kFlags(k,kOver(S.k.filter(x=>x.r===k.r)));
+const kWho=k=>{const s=S.ks.find(x=>x.id===k.s)||{};return{name:(IX.p[k.p]||{}).name||s.nm||"(name not on this tablet)",no:(IX.hh[k.hh]||{}).no||s.no||"?"};};
+function kView(k){const p=kWho(k),h=p,w=IX.w[k.by]||{name:k.by},f=kFlags(k,kOver(S.k.filter(x=>x.r===k.r)));
   let o='<div class="row noprint"><button class="link" data-kv="">‹ All interviews</button></div><h1>'+esc(p.name)+' <span class="muted small">'+(k.sex==="F"?"woman":"man")+", "+(k.age||"")+" years</span></h1>"+
     '<p class="muted">'+esc(KRL(k.r))+" · household "+esc(h.no)+" · "+esc(w.name)+" · "+fmtD(k.d)+(k.t?" · "+kClock(k.t.a)+" to "+kClock(k.t.b)+" ("+Math.round(kDur(k))+" min)":"")+"</p>";
   if(k.st!=="done")return o+'<div class="note">Refused the interview.</div>';
@@ -2426,7 +2428,7 @@ function vKpcAdmin(){
   if(UI.kv==="form")return '<div class="row noprint"><button class="link" data-kv="">‹ KPC survey</button></div>'+kForm();
   if(UI.kv){const k=S.k.find(x=>x.id===UI.kv);if(k)return kView(k);UI.kv=null;}
   const rs=["base","r1","r2","r3","r4"].filter(r=>S.ks.some(s=>s.r===r));
-  let o="<h1>KPC survey</h1><p class='muted'>The interviews done by the Enumerator pairs, and a check on the quality of each pair's work. The results are on the Reports page; the sample and the dates are in Settings."+(live()?"":" Example data.")+"</p>"+
+  let o="<h1>KPC survey</h1><p class='muted'>The interviews done by the Enumerator pairs, and a check on the quality of each pair's work. The Administrator sees the results on the Reports page and sets the sample and the dates in Settings."+(live()?"":" Example data.")+"</p>"+
     '<div class="row"><button data-kv="form">View the questionnaire</button><button data-kv="form" data-kp2="1">Print the blank form</button></div>';
   if(!rs.length)return o+'<div class="note">No interview has been assigned yet.</div>';
   const r=rs.includes(UI.kr)?UI.kr:rs[rs.length-1];
@@ -2436,7 +2438,7 @@ function vKpcAdmin(){
   L.sort((x,y)=>(y.k.d>x.k.d?1:y.k.d<x.k.d?-1:0)||((y.k.t||{}).a||0)-((x.k.t||{}).a||0));
   o+='<div class="card"><h3>Interviews</h3><div class="row"><select data-kpr="1"><option value="">All pairs</option>'+en.map(w=>'<option value="'+w.id+'"'+(w.id===pr?" selected":"")+">"+esc(w.name)+"</option>").join("")+"</select>"+
     '<div class="seg"><button data-kfo="1" class="'+(fo?"on":"")+'">Flagged only</button><button data-kfo="0" class="'+(fo?"":"on")+'">All</button></div></div>';
-  o+=L.length?tbl(["Date","Time","Pair","Respondent","#Minutes","Flags",""],L.slice(0,200).map(({k,f})=>"<tr><td>"+fmtD(k.d)+"</td><td>"+(k.t?kClock(k.t.a):"")+"</td><td>"+esc((IX.w[k.by]||{}).name||k.by)+"</td><td>"+esc((IX.p[k.p]||{}).name||"")+(k.st==="ref"?' <span class="muted">refused</span>':"")+"</td><td class='n'>"+(kDur(k)!=null?Math.round(kDur(k)):"")+"</td><td class='small'>"+f.map(esc).join("; ")+'</td><td><button class="link" data-kv="'+k.id+'">View</button></td></tr>'))+(L.length>200?'<p class="small muted">The first 200 of '+L.length+". Choose a pair to see fewer.</p>":""):'<p class="muted">'+(fo?"No flagged interview.":"No interview yet.")+"</p>";
+  o+=L.length?tbl(["Date","Time","Pair","Respondent","#Minutes","Flags",""],L.slice(0,200).map(({k,f})=>"<tr><td>"+fmtD(k.d)+"</td><td>"+(k.t?kClock(k.t.a):"")+"</td><td>"+esc((IX.w[k.by]||{}).name||k.by)+"</td><td>"+esc(kWho(k).name)+(k.st==="ref"?' <span class="muted">refused</span>':"")+"</td><td class='n'>"+(kDur(k)!=null?Math.round(kDur(k)):"")+"</td><td class='small'>"+f.map(esc).join("; ")+'</td><td><button class="link" data-kv="'+k.id+'">View</button></td></tr>'))+(L.length>200?'<p class="small muted">The first 200 of '+L.length+". Choose a pair to see fewer.</p>":""):'<p class="muted">'+(fo?"No flagged interview.":"No interview yet.")+"</p>";
   return o+"</div>";}
 
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
@@ -2576,8 +2578,8 @@ function vWorkersLive(){const g=r=>S.w.filter(w=>w.role===r&&w.active!==false),s
   const row=w=>"<tr><td>"+esc(ROLE[w.role])+"</td><td>"+esc(w.name)+"</td><td>"+esc(w.code||"")+"</td><td>"+(w.role==="lnt"?"Care Group "+w.cg+(w.prom&&IX.w[w.prom]?" · Promoter "+esc(IX.w[w.prom].name):""):w.role==="ln"?"Care Group "+w.cg+(w.lnt&&IX.w[w.lnt]?" · Trainer "+esc(IX.w[w.lnt].name):""):"")+"</td></tr>";
   const add=(title,role,extra)=>"<div class='card'><h3>"+title+"</h3><div class='row'><input id='nw_"+role+"_name' placeholder='Name' class='grow'><input id='nw_"+role+"_code' placeholder='Sign-in name' autocapitalize='none' style='width:150px'><input id='nw_"+role+"_pin' placeholder='PIN (6+ digits)' inputmode='numeric' style='width:140px'>"+(extra||"")+"<button data-act='addworker' data-role='"+role+"'>Add</button></div></div>";
   let o="<h1>Workers</h1>"+(L.msg?'<div class="note">'+esc(L.msg)+"</div>":"");L.msg="";
-  o+="<div class='card'>"+tbl(["Role","Name","Sign-in name","Covers"],["admin","prom","clinic","lnt","ln","enum"].flatMap(r=>g(r).map(row)))+"</div>";
-  o+=add("Add a Promoter (CHO)","prom")+add("Add a clinic user","clinic")+add("Add an Enumerator pair (census). One sign-in name and one tablet for each pair","enum");
+  o+="<div class='card'>"+tbl(["Role","Name","Sign-in name","Covers"],["admin","prom","clinic","sup","lnt","ln","enum"].flatMap(r=>g(r).map(row)))+"</div>";
+  o+=add("Add a Promoter (CHO)","prom")+add("Add a clinic user","clinic")+add("Add an Enumerator pair (census). One sign-in name and one tablet for each pair","enum")+add("Add a Survey supervisor. Sees the census and the KPC survey, and records nothing","sup");
   o+=g("prom").length?add("Add a Leader Neighbor Trainer (starts a new Care Group)","lnt",sel("nw_lnt_sup",g("prom"),w=>"Promoter: "+w.name)):"<div class='card'><p class='muted'>Add a Promoter first. Each Trainer belongs to a Promoter.</p></div>";
   o+=g("lnt").length?add("Add a Leader Neighbor","ln",sel("nw_ln_sup",g("lnt"),w=>"Care Group "+w.cg+" · "+w.name)):"<div class='card'><p class='muted'>Add a Trainer first. Each Leader Neighbor belongs to a Trainer's Care Group.</p></div>";
   const all=S.w.filter(w=>w.role!=="admin"&&w.active!==false);

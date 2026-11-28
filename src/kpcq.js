@@ -1,5 +1,5 @@
 /* KPC survey: the questionnaire on screen and on paper, the filled interviews, and a check on each Enumerator pair's work.
-   Seen by the Administrator and the Promoters (KPC survey tab). Enumerators see the blank questionnaire (KPC form tab). */
+   Seen by the Administrator and the Survey supervisor (KPC survey tab). Enumerators see the blank questionnaire (KPC form tab). */
 
 // the skip rules as written on the questionnaire; the tablet applies them through the 6th item of each KQ entry
 const KSKIP={D4:"D3 = Yes",E2:"E1 is 1 or more",E4:"E3 is 1 or more",F2:"F1 = Yes",F3:"F1 = Yes",F5:"F4 = Yes",F6:"F4 = Yes",F8:"F7 = Yes",F9:"F7 = Yes",
@@ -56,7 +56,8 @@ function kpcQuality(r){const en=S.w.filter(w=>w.role==="enum"),K=S.k.filter(k=>k
 /* ---------- a filled interview ---------- */
 function kAns(Q,v){if(v==null)return"";if(Q[3]==="num")return esc(v);if(Q[3]==="tm")return (+v.h||0)+" h "+(+v.m||0)+" min";
   const lab=c=>{const o=Q[4].find(x=>x[0]===c);return o?o[1]:c;};return esc(Q[3]==="mul"?(v||[]).map(lab).join("; "):lab(v));}
-function kView(k){const p=IX.p[k.p]||{name:"(removed)"},h=IX.hh[k.hh]||{no:"?"},w=IX.w[k.by]||{name:k.by},f=kFlags(k,kOver(S.k.filter(x=>x.r===k.r)));
+const kWho=k=>{const s=S.ks.find(x=>x.id===k.s)||{};return{name:(IX.p[k.p]||{}).name||s.nm||"(name not on this tablet)",no:(IX.hh[k.hh]||{}).no||s.no||"?"};};
+function kView(k){const p=kWho(k),h=p,w=IX.w[k.by]||{name:k.by},f=kFlags(k,kOver(S.k.filter(x=>x.r===k.r)));
   let o='<div class="row noprint"><button class="link" data-kv="">‹ All interviews</button></div><h1>'+esc(p.name)+' <span class="muted small">'+(k.sex==="F"?"woman":"man")+", "+(k.age||"")+" years</span></h1>"+
     '<p class="muted">'+esc(KRL(k.r))+" · household "+esc(h.no)+" · "+esc(w.name)+" · "+fmtD(k.d)+(k.t?" · "+kClock(k.t.a)+" to "+kClock(k.t.b)+" ("+Math.round(kDur(k))+" min)":"")+"</p>";
   if(k.st!=="done")return o+'<div class="note">Refused the interview.</div>';
@@ -72,7 +73,7 @@ function vKpcAdmin(){
   if(UI.kv==="form")return '<div class="row noprint"><button class="link" data-kv="">‹ KPC survey</button></div>'+kForm();
   if(UI.kv){const k=S.k.find(x=>x.id===UI.kv);if(k)return kView(k);UI.kv=null;}
   const rs=["base","r1","r2","r3","r4"].filter(r=>S.ks.some(s=>s.r===r));
-  let o="<h1>KPC survey</h1><p class='muted'>The interviews done by the Enumerator pairs, and a check on the quality of each pair's work. The results are on the Reports page; the sample and the dates are in Settings."+(live()?"":" Example data.")+"</p>"+
+  let o="<h1>KPC survey</h1><p class='muted'>The interviews done by the Enumerator pairs, and a check on the quality of each pair's work. The Administrator sees the results on the Reports page and sets the sample and the dates in Settings."+(live()?"":" Example data.")+"</p>"+
     '<div class="row"><button data-kv="form">View the questionnaire</button><button data-kv="form" data-kp2="1">Print the blank form</button></div>';
   if(!rs.length)return o+'<div class="note">No interview has been assigned yet.</div>';
   const r=rs.includes(UI.kr)?UI.kr:rs[rs.length-1];
@@ -82,7 +83,7 @@ function vKpcAdmin(){
   L.sort((x,y)=>(y.k.d>x.k.d?1:y.k.d<x.k.d?-1:0)||((y.k.t||{}).a||0)-((x.k.t||{}).a||0));
   o+='<div class="card"><h3>Interviews</h3><div class="row"><select data-kpr="1"><option value="">All pairs</option>'+en.map(w=>'<option value="'+w.id+'"'+(w.id===pr?" selected":"")+">"+esc(w.name)+"</option>").join("")+"</select>"+
     '<div class="seg"><button data-kfo="1" class="'+(fo?"on":"")+'">Flagged only</button><button data-kfo="0" class="'+(fo?"":"on")+'">All</button></div></div>';
-  o+=L.length?tbl(["Date","Time","Pair","Respondent","#Minutes","Flags",""],L.slice(0,200).map(({k,f})=>"<tr><td>"+fmtD(k.d)+"</td><td>"+(k.t?kClock(k.t.a):"")+"</td><td>"+esc((IX.w[k.by]||{}).name||k.by)+"</td><td>"+esc((IX.p[k.p]||{}).name||"")+(k.st==="ref"?' <span class="muted">refused</span>':"")+"</td><td class='n'>"+(kDur(k)!=null?Math.round(kDur(k)):"")+"</td><td class='small'>"+f.map(esc).join("; ")+'</td><td><button class="link" data-kv="'+k.id+'">View</button></td></tr>'))+(L.length>200?'<p class="small muted">The first 200 of '+L.length+". Choose a pair to see fewer.</p>":""):'<p class="muted">'+(fo?"No flagged interview.":"No interview yet.")+"</p>";
+  o+=L.length?tbl(["Date","Time","Pair","Respondent","#Minutes","Flags",""],L.slice(0,200).map(({k,f})=>"<tr><td>"+fmtD(k.d)+"</td><td>"+(k.t?kClock(k.t.a):"")+"</td><td>"+esc((IX.w[k.by]||{}).name||k.by)+"</td><td>"+esc(kWho(k).name)+(k.st==="ref"?' <span class="muted">refused</span>':"")+"</td><td class='n'>"+(kDur(k)!=null?Math.round(kDur(k)):"")+"</td><td class='small'>"+f.map(esc).join("; ")+'</td><td><button class="link" data-kv="'+k.id+'">View</button></td></tr>'))+(L.length>200?'<p class="small muted">The first 200 of '+L.length+". Choose a pair to see fewer.</p>":""):'<p class="muted">'+(fo?"No flagged interview.":"No interview yet.")+"</p>";
   return o+"</div>";}
 
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
