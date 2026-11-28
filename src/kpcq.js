@@ -95,13 +95,13 @@ document.addEventListener("change",e=>{const d=e.target.dataset;if(d.kpr){UI.kpr
 
 /* ---------- example timings ---------- */
 function kpcSeedT(){const R=rng(1128),per={B:30,C:70,S:15,D:25,E:35,F:30,G:25,H:25,I:40},slot={},pace={e1:1.05,e2:1.15,e3:.95};
-  const L=S.k.filter(k=>k.st==="done").sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:0);
-  for(const k of L){const fast=k.by==="e3"&&R()<.11,sec={};
+  const L=S.k.filter(k=>k.st==="done").sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:0);let nf=0;   // nf counts the hurried interviews, so that their faults differ: not every one has the same three
+  for(const k of L){const fast=k.by==="e3"&&R()<.11,sec={},n=fast?nf++:0,ident=fast&&[1,0,1,0,0,1,1,0][n%8]===1,measFast=fast&&(ident||n%3!==1);
     for(const [c] of KSEC){if(c==="K")continue;const n=kNq(k,c);if(!n)continue;
       sec[c]=Math.round(n*(fast?(c==="S"?2.5+R():7+R()*7):per[c]*(pace[k.by]||1)*(.75+R()*.5)));}
-    sec.K=k.bp.cz?Math.round(fast?40:70+R()*40):Math.round(fast?150+R()*60:400+R()*120);
+    sec.K=k.bp.cz?Math.round(fast?40:70+R()*40):Math.round(measFast?150+R()*60:400+R()*120);
     if(fast&&R()<.5)for(const c in KRIGHT)k.a[c]="T";
-    if(fast&&k.bp.raw){const s0=Math.round(k.bp.s/10)*10,d0=Math.round(k.bp.di/10)*10;k.bp.raw=[[s0,d0],[s0,d0],[s0,d0]];k.bp.s=s0;k.bp.di=d0;}
+    if(ident&&k.bp.raw){const s0=Math.round(k.bp.s/10)*10,d0=Math.round(k.bp.di/10)*10;k.bp.raw=[[s0,d0],[s0,d0],[s0,d0]];k.bp.s=s0;k.bp.di=d0;}
     const key=k.by+k.d,dur=Object.values(sec).reduce((a,b)=>a+b,0)*1000,a=slot[key]||Date.parse(k.d+"T09:00:00")+Math.floor(R()*40)*60000;
     k.t={a,b:a+dur,sec};slot[key]=a+dur+(10+Math.floor(R()*20))*60000;}
   // one interview logged while the pair's previous one was still under way
