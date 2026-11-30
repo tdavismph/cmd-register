@@ -41,6 +41,7 @@ function vCoach(){const w=me(),ids=[...scope()],rows=ids.map(i=>lnRow(IX.w[i])),
   if(UI.note){o+='<div class="note">'+esc(UI.note[0])+"</div>";UI.note=null;}
   o+=pendCard();
   o+='<div class="row" style="margin-top:6px"><h2 class="grow">Priority supervision visits</h2>'+(plan.all.length?'<span class="chip warn">'+plan.all.length+" due in all</span>":"")+"</div>";
+  if(plan.show.length&&plan.show.length<plan.all.length)o+="<p class='small muted' style='margin:2px 0 8px'>Showing the "+plan.show.length+" of "+plan.all.length+" most pressing. The Register shows a "+(w.role==="lnt"?"Trainer two":"Promoter three")+" a week, so that supervision does not crowd out your other work; the others appear as you complete these.</p>";
   if(!plan.show.length)o+='<div class="note">'+(plan.all.length?"You have made "+plan.done+" observations in the last 7 days. The next ones will appear later, so that supervision does not crowd out your other work.":"No supervision visit is due.")+"</div>";
   o+=plan.show.map(p=>'<div class="card task p'+(p.rank?2:1)+'"><div class="row"><div class="grow"><h3>'+esc(qWhat(p.x,p.kind))+"</h3><h2>"+esc(p.x.name)+' <span class="muted small">'+ROLE[p.x.role]+", Care Group "+p.x.cg+"</span></h2><p class='small'>"+esc(p.why)+'</p></div><button class="pri" data-act="qivc" data-id="'+p.x.id+'" data-kind="'+p.kind+'">Observe</button></div></div>').join("");
   if(w.role==="prom"){const ts=S.w.filter(x=>x.role==="lnt"&&(UI.area==="all"||UI.area==="cg"+x.cg));
