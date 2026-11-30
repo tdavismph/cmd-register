@@ -2,7 +2,9 @@
 
 A home visit register with built-in counselling pages for hypertension and diabetes (cardiometabolic disease, CMD). It is written for the Salvation Army and Impact Global Health Alliance (IGHA) demonstration of the census-based, impact-oriented approach with Care Groups (CBIO+) in urban Ghana.
 
-Build 0.37. The app opens on a welcome screen with two choices:
+Build 0.37.2. The app opens on a welcome screen with two choices:
+
+**New in build 0.37.2: flipcharts without a connection.** When the tablet has a connection, the Register switches on the flipchart site's own storage, which keeps all fourteen flipcharts on the tablet (about 23 MB). After that, "Open this month's flipchart" works with no connection. This relies on the Register and the flipcharts being published under the same web address (tdavismph.github.io).
 
 **New in build 0.37: attendance.**
 
