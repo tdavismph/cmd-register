@@ -2,7 +2,13 @@
 
 A home visit register with built-in counselling pages for hypertension and diabetes (cardiometabolic disease, CMD). It is written for the Salvation Army and Impact Global Health Alliance (IGHA) demonstration of the census-based, impact-oriented approach with Care Groups (CBIO+) in urban Ghana.
 
-Build 0.36. The app opens on a welcome screen with two choices:
+Build 0.37. The app opens on a welcome screen with two choices:
+
+**New in build 0.37: attendance.**
+
+- **Care Group meetings:** the Trainer records each of her two monthly meetings with her Leader Neighbors on My Care Group: the date, who came, and whether the open referrals were reviewed. Each Leader Neighbor's attendance shows in her row; the Promoter sees each Trainer's meetings and attendance; Reports section 8 gives meetings held this month and Leader Neighbors' attendance.
+- **Neighbor Group lessons:** the names ticked by the Leader Neighbor are now used. A person who missed the month's lesson is named on the Today list and under Step 4 of the home visit, and each person's page shows lessons attended.
+- No server change.
 
 **New in build 0.36: the flipcharts and their pictures.**
 

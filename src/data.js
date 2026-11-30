@@ -73,7 +73,16 @@ const LESSONS=[
 let FLIPBASE="https://tdavismph.github.io/cbio-cmd-flipcharts/";
 const FLIPS=["lesson-01-two-quiet-conditions","lesson-02-high-blood-pressure","lesson-03-diabetes","lesson-04-know-your-numbers","lesson-05-less-salt","lesson-06-less-sugar","lesson-07-healthy-plate","lesson-08-move-more","lesson-09-alcohol-tobacco-stress-sleep","lesson-10-medicine-every-day","lesson-11-emergencies","lesson-12-family-support"].map(f=>f+".html");
 const FLIPINTRO=[["A","Your work as a Leader Neighbor","lesson-a-leader-neighbor-work.html"],["B","How to use the lessons and help people change","lesson-b-using-the-lessons.html"]];
-const GM=()=>S.gm.filter(g=>!g.plan);                       // group meetings held (a record with plan:true is a Trainer's choice of lesson, not a meeting)
+const GM=()=>S.gm.filter(g=>!g.plan&&g.kind!=="cg");
+/* Care Group meetings (build 0.37): the Trainer meets her Leader Neighbors twice a month and records who came.
+   Kept with the group-meeting records: {kind:"cg", ln:<the Trainer>, m, d, who:[Leader Neighbor ids], of, refs:"y"|"n"}. */
+const CGPER=2;                                            // Care Group meetings expected in a month
+const CGM=()=>S.gm.filter(g=>g.kind==="cg");
+const cgmOf=t=>CGM().filter(g=>g.ln===t).sort((a,b)=>a.d<b.d?1:-1);
+function cgAtt(l){const M=CGM().filter(g=>g.ln===l.lnt&&(!l.since||g.d>=l.since));return[M.filter(g=>g.who.includes(l.id)).length,M.length];}
+/* Neighbor Group meetings: did this person come? Only meetings whose record lists names count. */
+function ngAtt(p){const h=IX.hh[p.hh],M=GM().filter(g=>g.ln===h.ln&&g.who&&(!p.reg||g.d>=p.reg));return[M.filter(g=>g.who.includes(p.name)).length,M.length];}
+function missedLesson(p){if(!(inCare(p)||atRisk(p)))return null;const h=IX.hh[p.hh],g=GM().find(g=>g.ln===h.ln&&g.m===CUR);return g&&g.who&&!g.who.includes(p.name)?g:null;}                       // group meetings held (a record with plan:true is a Trainer's choice of lesson, not a meeting)
 const lessonDefault=()=>((mIdx(TODAY)%12)+12)%12;
 function lessonNow(lnId){const g=S.gm.filter(g=>g.plan&&g.ln===lnId&&g.m===CUR).pop();return g&&LESSONS[g.lesson]?g.lesson:lessonDefault();}
 
@@ -354,5 +363,10 @@ function build(){
   for(const v of S.v)if(v.why==="stock"){const p=IX.p[v.p],w=IX.w[v.by],pr=w&&IX.w[w.lnt]?IX.w[w.lnt].prom:"pr1";v.stk={meds:p.meds.slice(0,1)};
     if(diff(TODAY,v.d)>12)v.stk.fu=[{d:addD(v.d,2),by:pr,st:"in",told:addD(v.d,4)}];}
   czSeed();index();modSeed();index();exGps();exPlan();index();kpcSeed();index();kpcSeedT();
+  /* Attendance (build 0.37). Uses its own random sequence and runs last, so the rest of the example data is unchanged.
+     Names for each Neighbor Group meeting already counted, and two Care Group meetings a month for each Trainer. */
+  {const A=rng(1130);for(const g of GM())if(!g.who){const co=(IX.lnH[g.ln]||[]).filter(hhMonthly).flatMap(h=>IX.hhP[h.id].filter(p=>alive(p)&&(inCare(p)||atRisk(p)))).map(p=>({n:p.name,k:A()})).sort((x,y)=>x.k-y.k);g.who=co.slice(0,Math.min(g.att,co.length)).map(x=>x.n);g.att=g.who.length;if(g.m===CUR)g.cohort=co.length;}
+   for(const t of S.w.filter(w=>w.role==="lnt")){const L=S.w.filter(w=>w.role==="ln"&&w.lnt===t.id);for(let m=0;m<=CUR;m++)for(const day of[4,18]){const d=addD(mStart(m),day);if(d>TODAY||!L.length)continue;
+     S.gm.push({id:"cg_"+t.id+"_"+m+"_"+day,kind:"cg",ln:t.id,m,d,who:L.filter(()=>A()<.88).map(l=>l.id),of:L.length,refs:A()<.9?"y":"n",by:t.id});}}}
   if(!GM().some(g=>g.ln==="l20"&&g.m===CUR)){index();const n=IX.lnH.l20.flatMap(h=>IX.hhP[h.id]).filter(p=>alive(p)&&(inCare(p)||atRisk(p))).length;S.gm.push({id:uid("g"),ln:"l20",m:CUR,d:addD(mStart(CUR),6),lesson:CUR,att:Math.max(2,n-2),cohort:n});}
 }
