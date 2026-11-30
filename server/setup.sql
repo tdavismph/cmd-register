@@ -39,6 +39,8 @@ create table if not exists public.cmd_workers (
   active       boolean not null default true,
   created_at   timestamptz not null default now()
 );
+alter table public.cmd_workers add column if not exists last_sync timestamptz;   -- build 0.38: when this worker's tablet last sent its records
+alter table public.cmd_workers add column if not exists sync_wait int;            -- and how many changes were still waiting on it then
 
 create table if not exists public.cmd_sessions (
   token      uuid primary key default gen_random_uuid(),
@@ -91,9 +93,20 @@ end $$;
 
 create or replace function public.cmd_worker_json(w public.cmd_workers, with_code boolean)
 returns jsonb language sql immutable as $$
-  select jsonb_build_object('id', w.id, 'role', w.role, 'name', w.name, 'lnt', w.lnt_id, 'prom', w.prom_id, 'cg', w.cg, 'active', w.active)
+  select jsonb_build_object('id', w.id, 'role', w.role, 'name', w.name, 'lnt', w.lnt_id, 'prom', w.prom_id, 'cg', w.cg, 'active', w.active,
+                            'sync', w.last_sync, 'wait', w.sync_wait)
          || case when with_code then jsonb_build_object('code', w.code) else '{}'::jsonb end
 $$;
+
+-- A tablet reports that it has sent its records (build 0.38).
+create or replace function public.cmd_synced(p_token text, p_waiting int)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cmd_workers;
+begin
+  me := public.cmd_me(p_token);
+  update public.cmd_workers set last_sync = now(), sync_wait = greatest(coalesce(p_waiting, 0), 0) where id = me.id;
+  return jsonb_build_object('ok', true);
+end $$;
 
 -- Sign in. Five wrong PINs lock the account for 15 minutes.
 create or replace function public.cmd_login(p_code text, p_pin text)
@@ -351,6 +364,8 @@ revoke execute on function public.cmd_merge_ref(jsonb, jsonb, boolean, text) fro
 revoke execute on function public.cmd_login(text, text), public.cmd_bootstrap(text, text, text), public.cmd_logout(text),
   public.cmd_workers_list(text), public.cmd_save_worker(text, jsonb, text), public.cmd_push(text, jsonb),
   public.cmd_pull(text, bigint), public.cmd_settings_get(text), public.cmd_settings_set(text, jsonb), public.cmd_ping() from public;
+revoke execute on function public.cmd_synced(text, int) from public;
+grant execute on function public.cmd_synced(text, int) to anon, authenticated;
 grant usage on schema public to anon, authenticated;
 grant execute on function public.cmd_login(text, text), public.cmd_bootstrap(text, text, text), public.cmd_logout(text),
   public.cmd_workers_list(text), public.cmd_save_worker(text, jsonb, text), public.cmd_push(text, jsonb),

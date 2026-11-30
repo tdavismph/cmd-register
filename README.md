@@ -2,7 +2,13 @@
 
 A home visit register with built-in counselling pages for hypertension and diabetes (cardiometabolic disease, CMD). It is written for the Salvation Army and Impact Global Health Alliance (IGHA) demonstration of the census-based, impact-oriented approach with Care Groups (CBIO+) in urban Ghana.
 
-Build 0.37.2. The app opens on a welcome screen with two choices:
+Build 0.38. The app opens on a welcome screen with two choices:
+
+**New in build 0.38: working with a connection only twice a month.** Run `server/update-0.38.sql` once.
+
+- **Connect soon:** when a tablet holds an urgent item that has not been sent (an emergency referral, a referral to be seen within days, or a report that a medicine is out of stock), a red card on every page says by which day to connect to Wi-Fi, lists the people, and says to phone if that is not possible. Sending is automatic once the Register is open with a connection.
+- **Out-of-stock reports** are due at the Promoter today for insulin, within 2 days for a stroke or heart attack survivor, and within 3 days otherwise (for clinical review).
+- **Tablet last connected:** shown for each Leader Neighbor on My Care Group, for each Trainer to the Promoter, on the Workers page, and on a person's page, where a note says that newer visits and referrals may not have arrived yet.
 
 **New in build 0.37.2: flipcharts without a connection.** When the tablet has a connection, the Register switches on the flipchart site's own storage, which keeps all fourteen flipcharts on the tablet (about 23 MB). After that, "Open this month's flipchart" works with no connection. This relies on the Register and the flipcharts being published under the same web address (tdavismph.github.io).
 

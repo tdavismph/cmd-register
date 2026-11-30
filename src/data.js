@@ -136,6 +136,9 @@ function stkClosed(v){const f=stkLast(v);if(f&&(f.st==="has"||(f.st==="in"&&f.to
 const stkOpen=()=>S.v.filter(v=>v.stk&&IX.p[v.p]&&alive(IX.p[v.p])&&!stkClosed(v));
 const stkForProm=v=>{const f=stkLast(v);return !f||f.st==="clin"||(f.st==="date"&&f.date<=TODAY);};   // the Promoter has something to do
 const stkToTell=v=>{const f=stkLast(v);return !!f&&f.st!=="has"&&!f.told;};                               // the Leader Neighbor has an answer to pass on
+/* How soon a report that a medicine is out of stock must reach the Promoter (build 0.38; for clinical review).
+   Insulin: today, since going without it can become dangerous within a day or two. A stroke or heart attack survivor: 2 days. Other medicines: 3 days. */
+const stkDays=(p,v)=>(v&&v.stk&&v.stk.meds||[]).concat(allMeds(p)).some(m=>/insulin/i.test(m))?0:isSurv(p)?2:3;
 const stkFirst=p=>isSurv(p)||allMeds(p).some(m=>/insulin/i.test(m));                                     // survivors and people on insulin come first
 function stkMsg(v){const f=stkLast(v),p=IX.p[v.p],m=(v.stk.meds||[]).join(", ")||"the medicine";if(!f)return"";
   return "Tell "+p.name+": "+(f.st==="in"?m+" is at the facility now. Please collect it.":f.st==="date"?m+" is expected at the facility by "+fmtD(f.date)+".":"the facility does not expect "+m+" soon. The clinician has been asked what to do. Go to the facility if you have none left.")+(f.note?" Note from the Promoter: "+f.note:"");}
@@ -363,6 +366,8 @@ function build(){
   for(const v of S.v)if(v.why==="stock"){const p=IX.p[v.p],w=IX.w[v.by],pr=w&&IX.w[w.lnt]?IX.w[w.lnt].prom:"pr1";v.stk={meds:p.meds.slice(0,1)};
     if(diff(TODAY,v.d)>12)v.stk.fu=[{d:addD(v.d,2),by:pr,st:"in",told:addD(v.d,4)}];}
   czSeed();index();modSeed();index();exGps();exPlan();index();kpcSeed();index();kpcSeedT();
+  /* When each example tablet last connected (build 0.38): Leader Neighbors at one of the last two Care Group meetings, a few longer ago. Its own random sequence. */
+  {const B=rng(1201);for(const w of S.w){const r=B(),d=w.role==="ln"?(r<.08?17+Math.floor(B()*9):r<.55?3:11):w.role==="enum"||w.role==="sup"?null:Math.floor(B()*2);if(d!=null){w.sync=addD(TODAY,-d)+"T10:00:00Z";w.wait=0;}}}
   /* Attendance (build 0.37). Uses its own random sequence and runs last, so the rest of the example data is unchanged.
      Names for each Neighbor Group meeting already counted, and two Care Group meetings a month for each Trainer. */
   {const A=rng(1130);for(const g of GM())if(!g.who){const co=(IX.lnH[g.ln]||[]).filter(hhMonthly).flatMap(h=>IX.hhP[h.id].filter(p=>alive(p)&&(inCare(p)||atRisk(p)))).map(p=>({n:p.name,k:A()})).sort((x,y)=>x.k-y.k);g.who=co.slice(0,Math.min(g.att,co.length)).map(x=>x.n);g.att=g.who.length;if(g.m===CUR)g.cohort=co.length;}
