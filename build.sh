@@ -20,10 +20,10 @@ cat <<'H'
 </style></head>
 <body>
 <div class="bar"><div class="wrap">
-  <img class="lg" src="img/logo-igha.png" alt="Impact Global Health Alliance">
+  <img class="lgo" src="img/logo-igha.png" alt="Impact Global Health Alliance">
   <div class="brand">CBIO Cardiometabolic Disease Register<small id="who"></small></div>
   <select id="role" aria-label="User"></select>
-  <img class="lg r" src="img/logo-cbioigh.png" alt="CBIO Initiatives for Global Health">
+  <img class="lgo r" src="img/logo-cbioigh.png" alt="CBIO Initiatives for Global Health">
 </div><div class="wrap"><nav id="nav"></nav></div></div>
 <main class="wrap" id="app"></main>
 <script>
