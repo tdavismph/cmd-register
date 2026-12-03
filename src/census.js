@@ -20,7 +20,7 @@ const getPath=(o,path)=>path.split(".").reduce((a,k)=>a==null?a:a[k],o);
 /* location */
 function gpsHtml(o){const g=o.gps;let h="";
   if(o.gpsBusy)h+='<p><span class="chip info">Finding the location… keep the tablet still, under open sky</span></p>';
-  else if(g)h+='<p><span class="chip '+(g.acc<=CZ.good?"good":g.acc<=CZ.poor?"warn":"bad")+'">Location saved, accurate to about '+Math.round(g.acc)+" m</span></p>"+
+  else if(g)h+='<p><span class="chip '+(g.acc<=CZ.good?"good":g.acc<=CZ.poor?"warn":"bad")+'">Location saved, accurate to about '+Math.round(g.acc)+" m</span></p>"+(o===UI.gt?"":bdNote(g))+
     (g.acc>CZ.good?'<p class="small">'+(g.acc>CZ.poor?"<b>This is a poor fix.</b> ":"")+"For a better fix, step outside, away from walls and roofs, hold the tablet flat and still, and tap Try again. If it does not improve after two tries, carry on and describe the place well below.</p>":"");
   else if(o.gpsMsg)h+='<div class="note warn">'+esc(o.gpsMsg)+"</div>";
   return h+'<div class="row"><button class="'+(g?"":"pri")+'" data-act="czgps">'+(g?"Try again":"Record the location of this house")+"</button></div>";}
@@ -142,7 +142,7 @@ function czSave(){const F=UI.F;let h=F.hid?IX.hh[F.hid]:null;
 /* lists */
 const czRow=(h,btn)=>{const ps=IX.hhP[h.id]||[],g=h.cen.gps,pend=czPend(h).length;
   return '<div class="card"><div class="row" style="align-items:flex-start"><div class="grow"><h2>'+esc(h.head)+' <span class="muted small">'+esc(h.no)+"</span></h2><p class='small muted'>"+fmtD(h.cen.d)+(h.cen.lm&&h.cen.st==="done"?". "+esc(h.cen.lm):"")+(h.cen.cbTime?". Best time: "+esc(h.cen.cbTime):"")+(h.cen.st==="cb"&&h.cen.lang?". <b>Language: "+esc(h.cen.lang)+"</b>":"")+"</p>"+
-    '<div class="row">'+chip(CST[h.cen.st])+(h.cen.st==="done"?chip([ps.length+" adult"+(ps.length===1?"":"s")+", "+ps.filter(p=>p.bp.length).length+" measured",""]):"")+(pend?chip([pend+" out: one call-back","warn"]):"")+(h.cen.st==="cb"&&h.cen.tries>1?chip(["Tried "+h.cen.tries+" times","warn"]):"")+chip(g?["Location "+Math.round(g.acc)+" m",g.acc<=CZ.good?"good":g.acc<=CZ.poor?"warn":"bad"]:["No location","bad"])+"</div></div>"+(btn||"")+"</div></div>";};
+    '<div class="row">'+chip(CST[h.cen.st])+(h.cen.st==="done"?chip([ps.length+" adult"+(ps.length===1?"":"s")+", "+ps.filter(p=>p.bp.length).length+" measured",""]):"")+(pend?chip([pend+" out: one call-back","warn"]):"")+(h.cen.st==="cb"&&h.cen.tries>1?chip(["Tried "+h.cen.tries+" times","warn"]):"")+chip(g?["Location "+Math.round(g.acc)+" m",g.acc<=CZ.good?"good":g.acc<=CZ.poor?"warn":"bad"]:["No location","bad"])+(bdFar(g)!=null?chip(["Outside the project area: ask the supervisor","warn"]):"")+"</div></div>"+(btn||"")+"</div></div>";};
 function vCensus(){const hs=czHh(UI.who).slice().reverse(),today=hs.filter(h=>h.cen.d===TODAY),cb=czBack(UI.who).length;
   let o="<h1>Census</h1>";if(UI.note){o+='<div class="note '+(UI.note[1]||"")+'">'+esc(UI.note[0])+"</div>";UI.note=null;}
   o+='<div class="row"><button class="pri tap" data-act="cznew">Start a new household</button></div>'+kpcList();

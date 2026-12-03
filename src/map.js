@@ -101,11 +101,15 @@ function mapDraw(cv,M,items,sel){mapPrep(M);const st=MV[cv.id],dpr=window.device
    c.textAlign="left";c.textBaseline="alphabetic";}
   // Neighbor Groups and Care Group areas
   if(st.ov&&PLAN.o)ngDraw(c,X,Y,k,M,st.ov,W,H);
+  // boundary of the project area
+  bdDraw(c,X,Y,M,st,W,H);
   // households
   const s=st.small?Math.max(3,Math.min(13,k*5)):Math.max(st.ov?5:9,Math.min(16,k*(st.ov?9:14))),hit=[];   // smaller squares where group outlines are drawn, so that the outlines and colours stay visible
   (items||[]).forEach(it=>{const x=X((it.lon-M.bbox[1])*1e5)+(it.dx||0)*s*.8,y=Y((it.lat-M.bbox[0])*1e5)+(it.dy||0)*s*.8;if(x<-20||x>W+20||y<-20||y>H+20)return;
     c.beginPath();c.rect(x-s/2,y-s/2,s,s);if(it.fill){c.fillStyle=it.fill;c.fill();}else{c.fillStyle="rgba(255,255,255,.75)";c.fill();}
-    c.lineWidth=it.id===sel?3.5:1.6;c.strokeStyle=it.id===sel?"#000":"#1d2a27";c.stroke();hit.push([x,y,it.id]);});
+    c.lineWidth=it.id===sel?3.5:1.6;c.strokeStyle=it.id===sel?"#000":"#1d2a27";c.stroke();
+    if(it.x){c.beginPath();c.moveTo(x-s/2,y-s/2);c.lineTo(x+s/2,y+s/2);c.moveTo(x+s/2,y-s/2);c.lineTo(x-s/2,y+s/2);c.lineWidth=1.6;c.strokeStyle="#1d2a27";c.stroke();}   // judged not in the project
+    hit.push([x,y,it.id]);});
   cv._hit=hit;if(st.ov&&PLAN.o)ngDraw(c,X,Y,k,M,st.ov,W,H,true);
   c.font="11px system-ui,sans-serif";const tw=c.measureText(MAPOSM).width;c.fillStyle="rgba(255,255,255,.85)";c.fillRect(W-tw-12,H-20,tw+12,20);c.fillStyle="#333";c.fillText(MAPOSM,W-tw-6,H-6);}
 function mapFit(id,M,items,W,H){mapPrep(M);let x0=0,x1=M._w,y0=0,y1=M._h;
@@ -138,7 +142,7 @@ function mapItems(){const r=me().role,ids=scope(),full=mapFull(r),out=[],seen={}
     const ps=(IX.hhP[h.id]||[]).filter(alive),H=ps.some(p=>p.htn.dx),D=ps.some(p=>p.dm.dx),st=h.cen.st;
     let cls=st==="vac"?"vac":st!=="done"?"open":mapField(r)?(hhMonthly(h)?"mon":"none"):!full?"none":H&&D?"both":H?"htn":D?"dm":"none";
     const key=g.lat.toFixed(5)+","+g.lon.toFixed(5),n=seen[key]=(seen[key]||0)+1,a=n>1?(n-2)*2.4:0;   // houses at the same spot are fanned out a little
-    out.push({id:h.id,lat:g.lat,lon:g.lon,fill:cls==="open"?null:MCOL[cls],cls,dx:n>1?Math.cos(a)*(1+Math.floor((n-2)/6)):0,dy:n>1?Math.sin(a)*(1+Math.floor((n-2)/6)):0});}
+    out.push({id:h.id,lat:g.lat,lon:g.lon,x:bdOut(h),fill:cls==="open"?null:MCOL[cls],cls,dx:n>1?Math.cos(a)*(1+Math.floor((n-2)/6)):0,dy:n>1?Math.sin(a)*(1+Math.floor((n-2)/6)):0});}
   return out;}
 function mapLegend(full){const sq=(c,t)=>'<span class="lg"><i style="background:'+(c||"transparent")+'"></i>'+t+"</span>";
   if(mapField(me().role))return '<div class="row">'+sq(MCOL.mon,"Monthly group lesson and home visit")+sq(MCOL.none,"Screening visit about three times a year")+"</div>";
@@ -152,10 +156,13 @@ function vCMap(){const r=me().role,full=mapFull(r),field=mapField(r);let o="<h1>
   if(field){const mine=S.hh.filter(h=>scope().has(h.ln)).length;
     o+=areaSel()+"<p class='muted'>"+items.length+" of "+mine+" household"+(mine===1?"":"s")+" "+(items.length===1?"has":"have")+" a location from the census. Tap a square to see whose house it is and how to find it.</p>";}
   else o+="<p class='muted'>"+items.length+" household"+(items.length===1?"":"s")+" with a location."+(noLoc?" "+noLoc+" recorded without a location, so not on the map.":"")+(outside?" "+outside+" lie outside the map area and are drawn on a blank background.":"")+(full?" The colours for hypertension and diabetes are shown only to the Administrator, the Promoters and the clinic staff.":"")+"</p>";
-  o+=mapBox("cmap")+mapLegend(full)+ngLegend()+(field&&ngOverlay()?'<p class="small muted">The outline shows '+(r==="ln"?"your Neighbor Group":UI.area==="all"?"the Neighbor Groups in your Care Group area":"this Leader Neighbor's Neighbor Group")+".</p>":"")+'<div id="mapinfo"></div>';
+  if(UI.bd&&!bdCan())UI.bd=null;const bed=!!(UI.bd&&UI.bd.on);
+  if(bed)o+=bdCard();
+  o+=mapBox("cmap")+mapLegend(full)+bdLegend()+ngLegend()+(field&&ngOverlay()?'<p class="small muted">The outline shows '+(r==="ln"?"your Neighbor Group":UI.area==="all"?"the Neighbor Groups in your Care Group area":"this Leader Neighbor's Neighbor Group")+".</p>":"")+'<div id="mapinfo"></div>';
+  if(bdCan()&&!bed)o+=bdCard();
   if(r==="admin")o+=mapAreaCard();
   const key=UI.who+"|"+UI.area,foc=UI.mapFocus;UI.mapFocus=null;if(MV.cmap&&MV.cmap.key!==key)delete MV.cmap;
-  setTimeout(()=>{mapMount("cmap",M,items,mapPick);const st=MV.cmap;if(!st)return;st.key=key;st.ov=ngOverlay();
+  setTimeout(()=>{mapMount("cmap",M,items,bed?bdPick:mapPick);const st=MV.cmap;if(!st)return;st.key=key;st.ov=ngOverlay();st.bd=bed;st.bdMiss=UI.bdShow&&bdCan()&&!bed?bdMissing(M).miss:null;if(bed)st.sel=null;
     const it=foc&&items.find(i=>i.id===foc);if(it){mapPrep(M);st.cx=(it.lon-M.bbox[1])*1e5*M._kx;st.cy=(it.lat-M.bbox[0])*1e5;st.k=Math.max(st.k,2.2);st.sel=foc;const cv=document.getElementById("cmap");mapDraw(cv,M,items,foc);mapPick(foc);}},0);return o;}
 /* household page: where the house is, from the census */
 function hhWhere(h){const c=h.cen,g=c&&c.gps;if(!c)return"";

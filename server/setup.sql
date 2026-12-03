@@ -498,4 +498,35 @@ end $$;
 revoke execute on function public.cmd_plan_set(text, jsonb, text), public.cmd_plan_info(text), public.cmd_plan_get(text) from public;
 grant execute on function public.cmd_plan_set(text, jsonb, text), public.cmd_plan_info(text), public.cmd_plan_get(text) to anon, authenticated;
 
+-- The boundary of the project area: points along its edge, joined in order, in one or more areas, and the households
+-- that the supervisor has judged to lie outside the project. It holds no health information. Kept whole in the settings row 'bound'.
+-- Only the Administrator and the Survey supervisor may change it. p_base is the version the tablet last saw: if another person
+-- has saved a different version since, nothing is stored and the current boundary is sent back.
+create or replace function public.cmd_bound_set(p_token text, p_body jsonb, p_base text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cmd_workers; cur jsonb;
+begin
+  me := public.cmd_me(p_token);
+  if me.role not in ('admin', 'sup') then return jsonb_build_object('ok', false, 'error', 'not_allowed'); end if;
+  if jsonb_typeof(p_body) is distinct from 'object' or jsonb_typeof(p_body->'areas') is distinct from 'array' or coalesce(p_body->>'v', '') = '' or length(p_body::text) > 400000
+    then return jsonb_build_object('ok', false, 'error', 'bad_input'); end if;
+  select body into cur from public.cmd_settings where key = 'bound' for update;
+  if cur is not null and coalesce(cur->>'v', '') <> coalesce(p_base, '') then return jsonb_build_object('ok', false, 'error', 'changed', 'body', cur); end if;
+  insert into public.cmd_settings(key, body) values ('bound', p_body || jsonb_build_object('by', me.name))
+    on conflict (key) do update set body = excluded.body, updated_at = now();
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- The boundary: any signed-in worker.
+create or replace function public.cmd_bound_get(p_token text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cmd_workers;
+begin
+  me := public.cmd_me(p_token);
+  return (select body from public.cmd_settings where key = 'bound');
+end $$;
+
+revoke execute on function public.cmd_bound_set(text, jsonb, text), public.cmd_bound_get(text) from public;
+grant execute on function public.cmd_bound_set(text, jsonb, text), public.cmd_bound_get(text) to anon, authenticated;
+
 notify pgrst, 'reload schema';

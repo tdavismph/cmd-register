@@ -25,7 +25,7 @@ const cfgPart=()=>({start:CFG.start,cut:CFG.adrs.cut,model:CFG.model,mods:CFG.mo
 function applyCfg(c){if(!c)return;if(c.start)setStart(c.start);if(c.cut>0)CFG.adrs.cut=c.cut;if(c.model)Object.assign(CFG.model,c.model);CFG.mods={tb:!!(c.mods&&c.mods.tb),hiv:!!(c.mods&&c.mods.hiv)};CFG.units=c.units==="us"?"us":"metric";if(c.kpc)CFG.kpc=c.kpc;}
 function store(){if(!live()||!IDB.db)return;const recs={};for(const ty of TYPES)recs[ty]=S[ty];
   IDB.set("state",{mode:L.mode,auth:L.auth,seq:L.seq,meta:L.meta,dirty:L.dirty,last:L.last,cfg:cfgPart(),w:S.w,recs});}
-function wipeRecords(){for(const ty of TYPES)S[ty].length=0;S.w.length=0;SNAP.clear();L.meta={};L.dirty={};L.seq=0;L.last=null;planReset();}
+function wipeRecords(){for(const ty of TYPES)S[ty].length=0;S.w.length=0;SNAP.clear();L.meta={};L.dirty={};L.seq=0;L.last=null;planReset();bdApply(null);}
 
 /* which worker owns a record: the household's Leader Neighbor; for a QIVC, the worker observed */
 function ownerOf(ty,r){if(ty==="hh")return r.ln;if(ty==="k")return r.by;if(ty==="ks")return r.enumId;if(ty==="gm")return r.ln;if(ty==="q")return r.wid;
@@ -71,7 +71,7 @@ async function sync(){if(!live()||L.busy||!L.auth||!L.auth.token)return;if(!navi
       for(const k of keys.slice(i,i+200))delete L.dirty[k];}
     try{await rpc("cmd_synced",{p_token:L.auth.token,p_waiting:Object.keys(L.dirty).length});}catch(e){if(e.code==="offline"||e.code==="not_signed_in")throw e;}   // absent until SQL update 0.38 has been run
     await refreshWorkers();
-    const cfg=await rpc("cmd_settings_get",{p_token:L.auth.token});applyCfg(cfg);lastCfg=JSON.stringify(cfgPart());mapSync();await planSync();
+    const cfg=await rpc("cmd_settings_get",{p_token:L.auth.token});applyCfg(cfg);lastCfg=JSON.stringify(cfgPart());mapSync();await planSync();await bdSync();
     let got=0,guard=0;
     while(guard++<200){const r=await rpc("cmd_pull",{p_token:L.auth.token,p_since:L.seq});got+=applyPulled(r.records||[]);L.seq=r.seq||L.seq;if(!r.count||r.count<1000)break;}
     index();scan();L.dirty={...L.dirty};L.last=Date.now();
@@ -148,7 +148,7 @@ async function boot(){await IDB.open();await mapBoot();const st=IDB.db?await IDB
   if(!ex&&st&&st.mode==="live"&&st.auth){L.mode="live";LIVE=true;L.auth=st.auth;L.seq=st.seq||0;L.meta=st.meta||{};L.dirty=st.dirty||{};L.last=st.last||null;applyCfg(st.cfg);
     S.w.push(...(st.w||[]));for(const ty of TYPES)S[ty].push(...((st.recs||{})[ty]||[]));index();for(const ty of TYPES)for(const r of S[ty])SNAP.set(rk(ty,r.id),JSON.stringify(r));
     lastCfg=JSON.stringify(cfgPart());if(L.auth.worker)UI.who=L.auth.worker.id;
-    try{const pl=await IDB.get("plan");if(pl)planApply(pl);}catch(e){}}
+    try{const pl=await IDB.get("plan");if(pl)planApply(pl);}catch(e){}await bdBoot();}
   render();if(ex){const b=document.querySelector('button[data-act="example"]');if(b)b.click();}else if(live()&&L.auth.token)sync();}
 
 /* The welcome screen comes first; the app's own screens need a worker (example or signed in). */

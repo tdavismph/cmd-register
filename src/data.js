@@ -365,7 +365,7 @@ function build(){
   // out-of-stock reports: each example visit with that reason carries one; those more than twelve days old were answered by the Promoter and passed on
   for(const v of S.v)if(v.why==="stock"){const p=IX.p[v.p],w=IX.w[v.by],pr=w&&IX.w[w.lnt]?IX.w[w.lnt].prom:"pr1";v.stk={meds:p.meds.slice(0,1)};
     if(diff(TODAY,v.d)>12)v.stk.fu=[{d:addD(v.d,2),by:pr,st:"in",told:addD(v.d,4)}];}
-  czSeed();index();modSeed();index();exGps();exPlan();index();kpcSeed();index();kpcSeedT();
+  czSeed();index();modSeed();index();exGps();exPlan();exBound();index();kpcSeed();index();kpcSeedT();
   /* When each example tablet last connected (build 0.38): Leader Neighbors at one of the last two Care Group meetings, a few longer ago. Its own random sequence. */
   {const B=rng(1201);for(const w of S.w){const r=B(),d=w.role==="ln"?(r<.08?17+Math.floor(B()*9):r<.55?3:11):w.role==="enum"||w.role==="sup"?null:Math.floor(B()*2);if(d!=null){w.sync=addD(TODAY,-d)+"T10:00:00Z";w.wait=0;}}}
   /* Attendance (build 0.37). Uses its own random sequence and runs last, so the rest of the example data is unchanged.

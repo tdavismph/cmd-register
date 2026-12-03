@@ -16,7 +16,7 @@ const ngIx=id=>PLAN.g.find(g=>g.id===id);
 const ngOn=()=>PLAN.st==="fixed";
 const n35=h=>(IX.hhP[h.id]||[]).filter(p=>alive(p)&&p.age>=35).length;
 const exDemo=h=>!live()&&(IX.w[h.ln]||{}).role==="enum";   // the example's few demonstration census households lie apart from the project area and stay out of the groups
-const ngHhs=()=>S.hh.filter(h=>h.cen&&h.cen.st==="done"&&h.cen.gps&&!(h.pend&&(h.pend.st==="no"||h.pend.adm||h.pend.to))&&!exDemo(h));
+const ngHhs=()=>S.hh.filter(h=>h.cen&&h.cen.st==="done"&&h.cen.gps&&!(h.pend&&(h.pend.st==="no"||h.pend.adm||h.pend.to))&&!exDemo(h)&&!(PLAN.st==="none"&&bdOut(h)));   // a household judged outside the project area is left out when the groups are first set
 const ngOfH=h=>PLAN.asg?PLAN.asg[h.id]:h.ng;
 function ngMem(){const m=new Map(PLAN.g.map(g=>[g.id,{hs:[],a:0}]));for(const h of S.hh){const e=m.get(ngOfH(h));if(e&&!(h.pend&&h.pend.st==="no")){e.hs.push(h);e.a+=n35(h);}}return m;}
 const ngAdj=g=>[...new Set(g.nb.flat().filter(i=>i>=0))].map(i=>PLAN.g[i]).filter(Boolean);

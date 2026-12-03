@@ -2,7 +2,17 @@
 
 A home visit register with built-in counselling pages for hypertension and diabetes (cardiometabolic disease, CMD). It is written for the Salvation Army and Impact Global Health Alliance (IGHA) demonstration of the census-based, impact-oriented approach with Care Groups (CBIO+) in urban Ghana.
 
-Build 0.38. The app opens on a welcome screen with two choices:
+Build 0.39. The app opens on a welcome screen with two choices:
+
+**New in build 0.39: the boundary of the project area.** Run `server/update-0.39.sql` once.
+
+- On the Census map, the Survey supervisor or the Administrator marks points along the edge of the area where the project works: by GPS while walking it ("Mark a point where I am standing"), or by touching the map. The points are joined in the order they are added. Once the boundary is closed, a new point goes into the nearest stretch of the line. A point is removed by touching it and then "Remove this point". A project may have several areas. The code is in `src/bound.js`.
+- The boundary shows as a red line on every map (a broken line until it is closed). Each tablet fetches it at every sync, so the Enumerator pairs can go on recording households while it is being set.
+- Once a boundary is closed, an Enumerator who records a house more than 15 m outside it is told that the house appears to be outside the project area and to check with the supervisor. The house can still be recorded.
+- The supervisor's page lists the households outside the boundary. Each is dealt with by moving the boundary or by marking the house "Not in the project" (its record is kept, its square gets a cross, and it is left out when the Neighbor Groups are first set). These marks are stored with the boundary, because a Survey supervisor cannot change household records.
+- "Buildings not yet visited" counts the map's buildings inside the boundary with no census record within 15 m, and can show them as orange dots.
+- If two people change the boundary at the same moment, the server keeps the first change and the second person is told.
+- Tested with the stand-in server in `/sqltest`: GPS points, map points, closing, the Enumerator's warning, a change made offline and sent later, and the two-editor case. Not tested on a real tablet or against the live Supabase project.
 
 **New in build 0.38: working with a connection only twice a month.** Run `server/update-0.38.sql` once.
 
