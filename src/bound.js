@@ -141,6 +141,9 @@ function exBound(){bdApply(null);const hs=S.hh.filter(h=>h.cen&&h.cen.gps&&h.cen
     for(const p of s){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}for(const p of s.slice().reverse()){while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p);}return lo.slice(0,-1).concat(up.slice(0,-1));};
   const areas=Object.values(cl).sort((a,b)=>b.length-a.length).map((pts,i)=>{let H=pts.length>=3?hull(pts):pts;const cx=H.reduce((a,p)=>a+p[0],0)/H.length,cy=H.reduce((a,p)=>a+p[1],0)/H.length;
     if(H.length<3)H=[[cx-45,cy-45],[cx+45,cy-45],[cx+45,cy+45],[cx-45,cy+45]];else H=H.map(p=>{const d=Math.hypot(p[0]-cx,p[1]-cy)||1;return[p[0]+(p[0]-cx)/d*40,p[1]+(p[1]-cy)/d*40];});
-    const keep=[];for(const p of H)if(!keep.length||Math.hypot(p[0]-keep[keep.length-1][0],p[1]-keep[keep.length-1][1])>35)keep.push(p);   // a walked boundary has a point at each bend, not every few metres
+    let keep=[];for(const p of H)if(!keep.length||Math.hypot(p[0]-keep[keep.length-1][0],p[1]-keep[keep.length-1][1])>35)keep.push(p);
+    if(keep.length>10){const Q=rng(20261203+i),rough=[];let last=null,gap=0;   // a large area: corners at uneven distances and uneven margins, as a person walking the streets would leave them
+      for(const p of H){const d=Math.hypot(p[0]-cx,p[1]-cy)||1,base=[p[0]-(p[0]-cx)/d*40,p[1]-(p[1]-cy)/d*40];if(last&&Math.hypot(base[0]-last[0],base[1]-last[1])<gap)continue;last=base;gap=70+Q()*110;const m=28+Q()*70;rough.push([base[0]+(base[0]-cx)/d*m,base[1]+(base[1]-cy)/d*m]);}
+      if(rough.length>=5)keep=rough;}   // a walked boundary has a point at each bend, not every few metres
     return{id:"ex"+i,closed:true,p:(keep.length>=3?keep:H).map(p=>[+(la0+p[1]/110540).toFixed(6),+(lo0+p[0]/(111320*Math.cos(la0*Math.PI/180))).toFixed(6),"g",8])};});
   bdApply({v:1,areas,out:{},by:"Survey supervisor (example)",at:Date.parse(TODAY+"T09:00:00")});}

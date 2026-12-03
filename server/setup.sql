@@ -317,13 +317,19 @@ begin
            'records', coalesce(jsonb_agg(jsonb_build_object('ty', q.ty, 'u', q.u, 'body',
              -- a Leader Neighbor receives an ART support record only when the person has agreed that she may know; otherwise an empty placeholder
              case when q.ty = 'hv' and me.role = 'ln' and coalesce(q.body->>'lnOk', '') <> 'true'
-                  then jsonb_build_object('id', q.body->>'id', 'p', q.body->>'p', 'hidden', true) else q.body end) order by q.seq), '[]'::jsonb))
+                  then jsonb_build_object('id', q.body->>'id', 'p', q.body->>'p', 'hidden', true)
+                  -- a Survey supervisor receives a household already given to a Leader Neighbor as its place on the map and its census status only
+                  when q.ty = 'hh' and me.role = 'sup' and not exists (select 1 from public.cmd_workers w where w.id = q.ln and w.role = 'enum')
+                  then jsonb_strip_nulls(jsonb_build_object('id', q.body->>'id', 'ln', q.body->'ln', 'no', q.body->'no', 'head', q.body->'head', 'ng', q.body->'ng', 'pend', q.body->'pend', 'slim', true,
+                         'cen', jsonb_build_object('st', q.body->'cen'->'st', 'd', q.body->'cen'->'d', 'by', q.body->'cen'->'by', 'gps', q.body->'cen'->'gps', 'lm', q.body->'cen'->'lm')))
+                  else q.body end) order by q.seq), '[]'::jsonb))
     into out_
     from (select * from public.cmd_records t
            where t.seq > p_since
              and (me.role = 'admin' or (me.role = 'clinic' and t.ty not in ('k', 'ks')) or (me.role = 'prom' and (t.prom = me.id or (t.ty in ('hh', 'p', 'v', 'ref', 'k', 'ks') and exists (select 1 from public.cmd_workers w where w.id = t.ln and w.role = 'enum')))) or (me.role = 'lnt' and t.lnt = me.id) or (me.role in ('ln', 'enum') and t.ln = me.id)
-                  -- a Survey supervisor reads the KPC records and the census households not yet given to a Leader Neighbor, and nothing else
-                  or (me.role = 'sup' and (t.ty in ('k', 'ks') or (t.ty in ('hh', 'p') and exists (select 1 from public.cmd_workers w where w.id = t.ln and w.role = 'enum')))))
+                  -- a Survey supervisor reads the KPC records, the census households and their adults not yet given to a Leader Neighbor,
+                  -- and every other household in the reduced form above (place and census status), so that her map stays complete
+                  or (me.role = 'sup' and (t.ty in ('k', 'ks', 'hh') or (t.ty = 'p' and exists (select 1 from public.cmd_workers w where w.id = t.ln and w.role = 'enum')))))
            order by t.seq limit 1000) q;
   return out_;
 end $$;

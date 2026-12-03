@@ -2,7 +2,9 @@
 
 A home visit register with built-in counselling pages for hypertension and diabetes (cardiometabolic disease, CMD). It is written for the Salvation Army and Impact Global Health Alliance (IGHA) demonstration of the census-based, impact-oriented approach with Care Groups (CBIO+) in urban Ghana.
 
-Build 0.39.2 (0.39 with the IGHA and CBIO-IGH logos in the bar that heads every page). The app opens on a welcome screen with two choices:
+Build 0.40. The app opens on a welcome screen with two choices:
+
+**New in build 0.40: the Survey supervisor's map stays complete.** Run `server/update-0.40.sql` once. A household given to a Leader Neighbor no longer leaves the Survey supervisor's map: she keeps its square, with its place, house number, head's name and census status only (the server sends her nothing else from its record). The example's main boundary is now uneven, as a walked boundary would be. Build 0.39.1 and 0.39.2 added the IGHA and CBIO-IGH logos to the bar that heads every page.
 
 **New in build 0.39: the boundary of the project area.** Run `server/update-0.39.sql` once.
 
