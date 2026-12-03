@@ -142,3 +142,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 tr.ktop td{border-top:2px solid #cfd8d3}
 
 a.abtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:var(--r);border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);font-weight:700;text-decoration:none}
+
+.pen{display:block;font-size:13px;line-height:1.35;font-weight:400;color:var(--muted);margin:1px 0 6px}
+.seg button .pen{margin:2px 0 0;text-align:left}
+.seg button.on .pen{color:inherit;opacity:.85}
+.plang .seg button:disabled{opacity:.5}
