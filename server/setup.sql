@@ -258,8 +258,26 @@ begin
   for r in select * from jsonb_array_elements(p_records) loop
     v_ty := r->>'ty'; v_u := coalesce((r->>'u')::bigint, 0);
     if coalesce(r->'body'->>'hidden', '') = 'true' then k := k + 1; continue; end if;   -- a placeholder for a record the sender may not see
-    if coalesce(r->>'id', '') = '' or v_ty not in ('hh','p','v','ref','ev','gm','q','hv','k','ks') or jsonb_typeof(r->'body') <> 'object' then k := k + 1; continue; end if;
+    if coalesce(r->>'id', '') = '' or v_ty not in ('hh','p','v','ref','ev','gm','q','hv','k','ks','lm') or jsonb_typeof(r->'body') <> 'object' then k := k + 1; continue; end if;
     select * into o from public.cmd_workers where id = r->>'ln';
+    if v_ty = 'lm' then
+      -- a landmark added by a worker (build 0.43). It belongs to the worker who added it (ln = that worker). She sends her own;
+      -- a Trainer or a Promoter may also change those of the workers under her (to remove one), and the administrator any.
+      if not found or o.role not in ('admin', 'sup', 'enum', 'prom', 'lnt', 'ln') then k := k + 1; continue; end if;
+      v_lnt := case when o.role = 'ln' then o.lnt_id when o.role = 'lnt' then o.id end;
+      v_prom := case when o.role = 'prom' then o.id else (select prom_id from public.cmd_workers where id = v_lnt) end;
+      ok := me.role = 'admin' or (o.id = me.id and me.role in ('sup', 'enum', 'prom', 'lnt', 'ln'))
+            or (me.role = 'lnt' and o.role = 'ln' and v_lnt = me.id) or (me.role = 'prom' and o.role in ('ln', 'lnt') and v_prom = me.id);
+      if ok is not true then k := k + 1; continue; end if;
+      select * into old_ from public.cmd_records where ty = 'lm' and id = r->>'id';
+      if found then
+        if old_.ln is distinct from o.id or v_u <= old_.u then k := k + 1; continue; end if;   -- a landmark never changes owner
+        update public.cmd_records set body = r->'body', u = v_u, seq = nextval('public.cmd_seq'), updated_by = me.id, updated_at = now() where ty = 'lm' and id = r->>'id';
+      else
+        insert into public.cmd_records(id, ty, ln, lnt, prom, body, u, updated_by) values (r->>'id', 'lm', o.id, v_lnt, v_prom, r->'body', v_u, me.id);
+      end if;
+      n := n + 1; continue;
+    end if;
     if not found or o.role not in ('ln', 'lnt', 'enum') then k := k + 1; continue; end if;
     -- a census household belongs to the Enumerator who entered it, and to no Care Group, until the administrator gives it to a Leader Neighbor
     v_lnt := case when o.role = 'ln' then o.lnt_id when o.role = 'lnt' then o.id end;
@@ -329,6 +347,12 @@ begin
              and (me.role = 'admin' or (me.role = 'clinic' and t.ty not in ('k', 'ks')) or (me.role = 'prom' and (t.prom = me.id or (t.ty in ('hh', 'p', 'v', 'ref', 'k', 'ks') and exists (select 1 from public.cmd_workers w where w.id = t.ln and w.role = 'enum')))) or (me.role = 'lnt' and t.lnt = me.id) or (me.role in ('ln', 'enum') and t.ln = me.id)
                   -- a Survey supervisor reads the KPC records, the census households and their adults not yet given to a Leader Neighbor,
                   -- and every other household in the reduced form above (place and census status), so that her map stays complete
+                  -- landmarks (build 0.43): a worker's own; the Survey supervisor reads all; and they go down: the Administrator's and the
+                  -- Survey supervisor's reach every worker, a Promoter's reach her Trainers and their Leader Neighbors, a Trainer's reach her Leader Neighbors
+                  or (t.ty = 'lm' and me.role <> 'tr' and (t.ln = me.id or me.role = 'sup'
+                       or exists (select 1 from public.cmd_workers a where a.id = t.ln and a.role in ('admin', 'sup'))
+                       or (me.role = 'ln' and (t.ln = me.lnt_id or t.ln = (select w.prom_id from public.cmd_workers w where w.id = me.lnt_id)))
+                       or (me.role = 'lnt' and t.ln = me.prom_id)))
                   or (me.role = 'sup' and (t.ty in ('k', 'ks', 'hh') or (t.ty = 'p' and exists (select 1 from public.cmd_workers w where w.id = t.ln and w.role = 'enum')))))
            order by t.seq limit 1000) q;
   return out_;

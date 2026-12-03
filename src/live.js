@@ -5,7 +5,7 @@
    see server/setup.sql. */
 // Public values, safe to publish (the same as the key every visitor's browser receives).
 const SERVER=window.CMD_SERVER||{url:"https://zxyftmpskbhtjretacig.supabase.co",key:"sb_publishable_aRJWlS41yCDBQLrI_J_HPQ_dqBQZfP5"};
-const TYPES=["hh","p","v","ref","ev","gm","q","hv","k","ks"];   // k, ks: KPC interviews and sampled households, kept by the census pairs   // an Enumerator may send households, people and referrals only
+const TYPES=["hh","p","v","ref","ev","gm","q","hv","k","ks","lm"];   // lm: landmarks added by the workers (lm.js)   // k, ks: KPC interviews and sampled households, kept by the census pairs   // an Enumerator may send households, people and referrals only
 const L={mode:null,auth:null,seq:0,meta:{},dirty:{},last:null,msg:"",syncMsg:"",busy:false,welcome:"start"};
 const SNAP=new Map();   // record key -> JSON as last stored, to find records changed on this tablet
 const live=()=>L.mode==="live";
@@ -28,7 +28,7 @@ function store(){if(!live()||!IDB.db)return;const recs={};for(const ty of TYPES)
 function wipeRecords(){for(const ty of TYPES)S[ty].length=0;S.w.length=0;SNAP.clear();L.meta={};L.dirty={};L.seq=0;L.last=null;planReset();bdApply(null);}
 
 /* which worker owns a record: the household's Leader Neighbor; for a QIVC, the worker observed */
-function ownerOf(ty,r){if(ty==="hh")return r.ln;if(ty==="k")return r.by;if(ty==="ks")return r.enumId;if(ty==="gm")return r.ln;if(ty==="q")return r.wid;
+function ownerOf(ty,r){if(ty==="lm")return r.by;if(ty==="hh")return r.ln;if(ty==="k")return r.by;if(ty==="ks")return r.enumId;if(ty==="gm")return r.ln;if(ty==="q")return r.wid;
   const pid=r.p||(ty==="p"?r.id:null),p=ty==="p"?r:IX.p[pid],h=IX.hh[(p&&p.hh)||r.hh];return h?h.ln:null;}
 
 /* find records changed on this tablet since they were last stored */

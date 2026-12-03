@@ -87,6 +87,11 @@ function mapDraw(cv,M,items,sel){mapPrep(M);const st=MV[cv.id],dpr=window.device
   // landmarks and street names, when the map is zoomed in enough to read them. A name is left out where it would cover another.
   {const FT="system-ui,sans-serif",boxes=[],free=(x,y,w,h)=>{for(const b of boxes)if(x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3]&&y+h>b[1])return false;boxes.push([x,y,w,h]);return true;};
    c.textBaseline="middle";
+   // landmarks added by the workers: an orange ring at every zoom, the name once the map is zoomed in a little
+   if(typeof lmPts==="function")for(const q of lmPts(M)){const x=X(q[2]),y=Y(q[3]);if(x<-10||x>W+10||y<-10||y>H+10)continue;const mk=lmMark(q[0]);
+     c.beginPath();c.arc(x,y,8,0,6.3);c.fillStyle="#fff";c.fill();c.lineWidth=2.2;c.strokeStyle="#c2570a";c.stroke();
+     c.fillStyle="#7a3606";c.textAlign="center";c.font="700 "+(mk.length>1?8:10)+"px "+FT;c.fillText(mk,x,y+.5);
+     if(k>=.45){c.font="600 11px "+FT;const tw=c.measureText(q[1]).width;if(free(x-9,y-9,tw+24,18)){c.textAlign="left";c.lineWidth=3;c.strokeStyle="rgba(255,255,255,.9)";c.strokeText(q[1],x+11,y);c.fillStyle="#7a3606";c.fillText(q[1],x+11,y);}}}
    if(k>=.7)for(const q of M._ps){if(PPRI[q[0]]>=4&&k<1.2)continue;const x=X(q[2]),y=Y(q[3]);if(x<-10||x>W+10||y<-10||y>H+10)continue;
      const lab=q[1]||PLAB[q[0]];c.font="600 11px "+FT;const tw=c.measureText(lab).width;if(!free(x-9,y-9,tw+24,18))continue;
      c.beginPath();c.arc(x,y,7.5,0,6.3);c.fillStyle="#fff";c.fill();c.lineWidth=1.4;c.strokeStyle="#4a3f7a";c.stroke();
@@ -164,6 +169,7 @@ function vCMap(){const r=me().role,full=mapFull(r),field=mapField(r);let o="<h1>
   if(UI.bd&&!bdCan())UI.bd=null;const bed=!!(UI.bd&&UI.bd.on);
   if(bed)o+=bdCard();
   o+=mapBox("cmap")+mapLegend(full)+bdLegend()+ngLegend()+(field&&ngOverlay()?'<p class="small muted">The outline shows '+(r==="ln"?"your Neighbor Group":UI.area==="all"?"the Neighbor Groups in your Care Group area":"this Leader Neighbor's Neighbor Group")+".</p>":"")+'<div id="mapinfo"></div>';
+  o+=lmCard();
   if(bdCan()&&!bed)o+=bdCard();
   if(r==="admin")o+=mapAreaCard();
   const key=UI.who+"|"+UI.area,foc=UI.mapFocus;UI.mapFocus=null;if(MV.cmap&&MV.cmap.key!==key)delete MV.cmap;

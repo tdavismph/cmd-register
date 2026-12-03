@@ -319,7 +319,7 @@ const EVENTS=["Stroke","Heart attack","Hospital admission for BP or sugar","Foot
 const CAUSES=["Stroke","Heart attack or sudden collapse","Heart failure","Kidney failure","Diabetes complication","Other illness","Injury","Not known"];
 
 /* ---------- data ---------- */
-const S={w:[],hh:[],p:[],v:[],ref:[],gm:[],q:[],ev:[],hv:[],k:[],ks:[]};   // k, ks: KPC survey interviews and sampled households (kpc.js)   // hv: confidential ART support records (HIV module)
+const S={w:[],hh:[],p:[],v:[],ref:[],gm:[],q:[],ev:[],hv:[],k:[],ks:[],lm:[]};   // k, ks: KPC survey interviews and sampled households (kpc.js)   // hv: confidential ART support records (HIV module)
 const IX={};
 function index(){IX.w=Object.fromEntries(S.w.map(x=>[x.id,x]));IX.hh=Object.fromEntries(S.hh.map(x=>[x.id,x]));IX.p=Object.fromEntries(S.p.map(x=>[x.id,x]));
   IX.hv=Object.fromEntries(S.hv.filter(x=>!x.hidden).map(x=>[x.p,x]));
@@ -537,7 +537,7 @@ function build(){
   // out-of-stock reports: each example visit with that reason carries one; those more than twelve days old were answered by the Promoter and passed on
   for(const v of S.v)if(v.why==="stock"){const p=IX.p[v.p],w=IX.w[v.by],pr=w&&IX.w[w.lnt]?IX.w[w.lnt].prom:"pr1";v.stk={meds:p.meds.slice(0,1)};
     if(diff(TODAY,v.d)>12)v.stk.fu=[{d:addD(v.d,2),by:pr,st:"in",told:addD(v.d,4)}];}
-  czSeed();index();modSeed();index();exGps();exPlan();exBound();index();kpcSeed();index();kpcSeedT();
+  czSeed();index();modSeed();index();exGps();exLm();exPlan();exBound();index();kpcSeed();index();kpcSeedT();
   /* When each example tablet last connected (build 0.38): Leader Neighbors at one of the last two Care Group meetings, a few longer ago. Its own random sequence. */
   {const B=rng(1201);for(const w of S.w){const r=B(),d=w.role==="ln"?(r<.08?17+Math.floor(B()*9):r<.55?3:11):w.role==="enum"||w.role==="sup"?null:Math.floor(B()*2);if(d!=null){w.sync=addD(TODAY,-d)+"T10:00:00Z";w.wait=0;}}}
   /* Attendance (build 0.37). Uses its own random sequence and runs last, so the rest of the example data is unchanged.
@@ -1220,7 +1220,7 @@ function vSettings(){const M=CFG.model,row=(l,v)=>"<tr><td>"+l+"</td><td class='
   return "<h1>Settings</h1>"+modSettings()+unitSettings()+kpcSettings()+"<div class='card'><h3>Rules built into the visit (demonstration narrative, section 4.4)</h3>"+tbl(["Rule","#Value"],[row("Raised blood pressure","140/90 or more"),row("Refer promptly, with no warning sign","180/110 or more"),row("Pregnant: refer now","140/90 or more, one reading"),row("Pregnant: emergency","160/110 or more"),row("Never diagnosed: refer","raised on two days"),row("Never diagnosed, first reading "+CFG.bp.soon.join("/")+" or more","re-check within "+CFG.soonDays+" days"),row("Medicine not taken, and the only reason is that the facility or pharmacy had none","no referral for that; the Promoter checks the stock"),row("Medicine not taken because there are too many, or the person is unsure when to take each","routine referral for a review of medicines"),row("Already diagnosed: refer back","raised once, or off the medicine"),row("Any warning sign","emergency, same day"),row("Stroke or heart attack survivor","monthly visits; medicine question at every visit; emergency plan page at the first visit and every third visit after"),row("Survivor not taking the medicine every day, or with no medicine on the clinic's record","routine referral for a review of medicines"),row("Fingerstick blood sugar: emergency, same day",CFG.glu.emerg+" or more; "+CFG.glu.sick+" or more with a danger sign; below "+CFG.glu.vlow.toFixed(1)+"; below "+CFG.glu.low+" with a danger sign (mmol/L)"),row("Fingerstick blood sugar: low, give sugar and refer within days","below "+CFG.glu.low+" mmol/L"),row("No new routine referral after a facility visit","for "+CFG.noRefer+" days"),row("No new routine referral after a referral is closed as declined, unless the person is now willing","for "+CFG.declineWait+" days"),row("Re-check after a normal reading, and screening visits","every "+CFG.recheck+" days"),row("Fingerstick sugar raised (random / fasting)",CFG.glu.rand+" / "+CFG.glu.fast.toFixed(1)+" mmol/L"),row("African Diabetes Risk Score that counts as raised","above "+CFG.adrs.cut),row("Raised waist (men / women)",CFG.waist.M+" / "+CFG.waist.F+" cm")])+"<p class='small muted'>The blood pressure rules follow the narrative, which cites the WHO HEARTS and PEN protocols and the Ghana Standard Treatment Guidelines. The sugar values are the WHO diagnostic values. The risk score and waist values are drafts. The "+CFG.noRefer+"-day limit on routine referrals is a project decision (20 November 2026); emergencies, readings of 180/110 or more, pregnancy, foot sores and raised sugar screens are always referred. All need review by clinical staff in Ghana before field use.</p></div>"+
   "<div class='card'><h3>Assumptions for the modelled events averted</h3><div class='row'><label>Major cardiovascular events per 100 people with hypertension per year "+num("m.cvdRate",M.cvdRate,"",90)+"</label></div><div class='row'><label>Deaths per 100 people with hypertension per year "+num("m.deathRate",M.deathRate,"",90)+"</label></div><p class='small muted'>These are planning figures, not Ghanaian data. Replace them when a local source is agreed.</p></div>"+
   "<div class='card'><h3>Diabetes-risk flag</h3><div class='row'><label>African Diabetes Risk Score counted as raised when above "+num("a.cut",CFG.adrs.cut,"",90)+"</label>"+adrsInfo()+"</div><p class='small muted'>The score uses age, waist and hypertension (Mayige 2014; derived in Tanzania, Senegal and Guinea). An adult aged 35 or older with a raised score moves to monthly visits. The published cut-off for South Africa is 1.46. The project uses 3.5, so that each Leader Neighbor's monthly cohort stays near 12 people; neither value has been checked in Ghana. A higher cut-off flags fewer people. Every adult aged 35 or older has the fingerstick test whatever the score.</p></div>"+
-  (live()?startCard()+liveCard():"<div class='card'><h3>Data</h3><p class='small muted'>Build 0.42.3, example mode. All people and results are fictitious. Records entered here stay on this device until the page is closed, and nothing is sent to a server.</p></div>");}
+  (live()?startCard()+liveCard():"<div class='card'><h3>Data</h3><p class='small muted'>Build 0.43, example mode. All people and results are fictitious. Records entered here stay on this device until the page is closed, and nothing is sent to a server.</p></div>");}
 
 /* ---------- frame ---------- */
 function render(){const w=me(),y=window.scrollY;const tabs=TABS[w.role].filter(t=>t[0]!=="account"||live());if(!tabs.some(t=>t[0]===UI.tab))UI.tab=tabs[0][0];
@@ -1518,6 +1518,11 @@ function mapDraw(cv,M,items,sel){mapPrep(M);const st=MV[cv.id],dpr=window.device
   // landmarks and street names, when the map is zoomed in enough to read them. A name is left out where it would cover another.
   {const FT="system-ui,sans-serif",boxes=[],free=(x,y,w,h)=>{for(const b of boxes)if(x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3]&&y+h>b[1])return false;boxes.push([x,y,w,h]);return true;};
    c.textBaseline="middle";
+   // landmarks added by the workers: an orange ring at every zoom, the name once the map is zoomed in a little
+   if(typeof lmPts==="function")for(const q of lmPts(M)){const x=X(q[2]),y=Y(q[3]);if(x<-10||x>W+10||y<-10||y>H+10)continue;const mk=lmMark(q[0]);
+     c.beginPath();c.arc(x,y,8,0,6.3);c.fillStyle="#fff";c.fill();c.lineWidth=2.2;c.strokeStyle="#c2570a";c.stroke();
+     c.fillStyle="#7a3606";c.textAlign="center";c.font="700 "+(mk.length>1?8:10)+"px "+FT;c.fillText(mk,x,y+.5);
+     if(k>=.45){c.font="600 11px "+FT;const tw=c.measureText(q[1]).width;if(free(x-9,y-9,tw+24,18)){c.textAlign="left";c.lineWidth=3;c.strokeStyle="rgba(255,255,255,.9)";c.strokeText(q[1],x+11,y);c.fillStyle="#7a3606";c.fillText(q[1],x+11,y);}}}
    if(k>=.7)for(const q of M._ps){if(PPRI[q[0]]>=4&&k<1.2)continue;const x=X(q[2]),y=Y(q[3]);if(x<-10||x>W+10||y<-10||y>H+10)continue;
      const lab=q[1]||PLAB[q[0]];c.font="600 11px "+FT;const tw=c.measureText(lab).width;if(!free(x-9,y-9,tw+24,18))continue;
      c.beginPath();c.arc(x,y,7.5,0,6.3);c.fillStyle="#fff";c.fill();c.lineWidth=1.4;c.strokeStyle="#4a3f7a";c.stroke();
@@ -1595,6 +1600,7 @@ function vCMap(){const r=me().role,full=mapFull(r),field=mapField(r);let o="<h1>
   if(UI.bd&&!bdCan())UI.bd=null;const bed=!!(UI.bd&&UI.bd.on);
   if(bed)o+=bdCard();
   o+=mapBox("cmap")+mapLegend(full)+bdLegend()+ngLegend()+(field&&ngOverlay()?'<p class="small muted">The outline shows '+(r==="ln"?"your Neighbor Group":UI.area==="all"?"the Neighbor Groups in your Care Group area":"this Leader Neighbor's Neighbor Group")+".</p>":"")+'<div id="mapinfo"></div>';
+  o+=lmCard();
   if(bdCan()&&!bed)o+=bdCard();
   if(r==="admin")o+=mapAreaCard();
   const key=UI.who+"|"+UI.area,foc=UI.mapFocus;UI.mapFocus=null;if(MV.cmap&&MV.cmap.key!==key)delete MV.cmap;
@@ -2007,7 +2013,7 @@ const czRow=(h,btn)=>{const ps=IX.hhP[h.id]||[],g=h.cen.gps,pend=czPend(h).lengt
     '<div class="row">'+chip(CST[h.cen.st])+(h.cen.st==="done"?chip([ps.length+" adult"+(ps.length===1?"":"s")+", "+ps.filter(p=>p.bp.length).length+" measured",""]):"")+(pend?chip([pend+" out: one call-back","warn"]):"")+(h.cen.st==="cb"&&h.cen.tries>1?chip(["Tried "+h.cen.tries+" times","warn"]):"")+chip(g?["Location "+Math.round(g.acc)+" m",g.acc<=CZ.good?"good":g.acc<=CZ.poor?"warn":"bad"]:["No location","bad"])+(bdFar(g)!=null?chip(["Outside the project area: ask the supervisor","warn"]):"")+"</div></div>"+(btn||"")+"</div></div>";};
 function vCensus(){const hs=czHh(UI.who).slice().reverse(),today=hs.filter(h=>h.cen.d===TODAY),cb=czBack(UI.who).length;
   let o="<h1>Census</h1>";if(UI.note){o+='<div class="note '+(UI.note[1]||"")+'">'+esc(UI.note[0])+"</div>";UI.note=null;}
-  o+='<div class="row"><button class="pri tap" data-act="cznew">Start a new household</button></div>'+kpcList();
+  o+='<div class="row"><button class="pri tap" data-act="cznew">Start a new household</button> <button data-lm="add">Add a landmark</button></div>'+kpcList();
   o+='<div class="grid"><div class="card"><h3>Completed today</h3><div class="big">'+today.filter(h=>h.cen.st==="done").length+'</div></div><div class="card"><h3>Completed in all</h3><div class="big">'+hs.filter(h=>h.cen.st==="done").length+'</div></div><div class="card"><h3>Call-backs waiting</h3><div class="big">'+cb+"</div></div></div>";
   o+='<p class="muted">One tablet for each pair. One of you asks and measures, the other types. Open "How to" if you are not sure what to do.</p>';
   o+=hs.slice(0,UI.all?999:20).map(h=>czRow(h)).join("")+(hs.length>20&&!UI.all?'<button data-act="all">Show all '+hs.length+"</button>":"");
@@ -2110,6 +2116,73 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
 document.addEventListener("input",e=>{const el=e.target,d=el.dataset,F=UI.F;if(!F||!F.cz)return;
   if(d.ci){setPath(F,d.ci,el.value);if(d.ci==="head"){F.ad[0].name=el.value.trim();const hd=$("#czhead");if(hd)hd.textContent=el.value.trim()||"Type the name of the head of the household above";}if(/\.r\.\d\.\d$/.test(d.ci)){const dy=$("#czdyn");if(dy){const a=F.ad[F.i],v=avgBP({r:a.r}),sig=(czDec(a)||{}).s+"/"+(czDec(a)||{}).di+"/"+((czDec(a)||{}).hi?1:0);if(dy.dataset.k!==sig){dy.dataset.k=sig;dy.innerHTML=czDyn(F);}const r3=$("#cr2");if(r3)r3.hidden=!v.need3;}}return;}
   if(d.cc){setPath(F,d.cc,el.checked);UI.keep=true;render();}});
+/* ---------- landmarks added by the workers (build 0.43) ----------
+   Many maps have few landmarks. A worker who stands at a clinic, a school or a meeting site taps Add a landmark, and the Register
+   keeps the place with a name and a kind. Each landmark is a record (type "lm") that belongs to the worker who added it:
+     who may add: Administrator, Survey supervisor and Enumerator anywhere; a Promoter, a Trainer or a Leader Neighbor
+                  within LMNEAR metres of a household of her own area.
+     who sees it: the worker who added it; those above (her Trainer, her Promoter; the Administrator, the Survey supervisor and the clinic see all);
+                  and those below (everyone sees the Administrator's and the Survey supervisor's; a Promoter's reach her Trainers and their
+                  Leader Neighbors; a Trainer's reach her Leader Neighbors, for example the Care Group meeting site).
+     who removes: the worker who added it; a Trainer or Promoter also those of the workers under her; the Administrator any.
+   A removed landmark is kept as a record marked gone, so that the removal reaches the other tablets. */
+const LMNEAR=500,LMOTHER=17;
+const lmLab=ty=>PLAB[ty]||"Other landmark",lmMark=ty=>PMARK[ty]||"L";
+/* the workers above w, nearest first, and the workers below w */
+function lmAbove(w){const o=[];if(!w)return o;if(w.role==="ln"&&w.lnt){o.push(w.lnt);const t=IX.w[w.lnt];if(t&&t.prom)o.push(t.prom);}if(w.role==="lnt"&&w.prom)o.push(w.prom);return o;}
+function lmBelow(w){if(!w)return [];if(w.role==="lnt")return S.w.filter(x=>x.role==="ln"&&x.lnt===w.id).map(x=>x.id);
+  if(w.role==="prom"){const ts=S.w.filter(x=>x.role==="lnt"&&x.prom===w.id).map(x=>x.id);return ts.concat(S.w.filter(x=>x.role==="ln"&&ts.includes(x.lnt)).map(x=>x.id));}return [];}
+function lmSees(l){const w=me();if(!w||w.role==="tr")return false;if(l.by===w.id||["admin","sup","clinic"].includes(w.role))return true;
+  if(l.role==="admin"||l.role==="sup")return true;return lmAbove(w).includes(l.by)||lmBelow(w).includes(l.by);}
+function lmCanRemove(l){const w=me();return !!w&&(l.by===w.id||w.role==="admin"||lmBelow(w).includes(l.by));}
+const lmCanAdd=()=>{const w=me();return !!w&&["admin","sup","enum","prom","lnt","ln"].includes(w.role);};
+const lmList=()=>(S.lm||[]).filter(l=>!l.gone&&l.gps&&lmSees(l));
+function lmPts(M){return lmList().map(l=>[l.ty,l.name,Math.round((l.gps.lon-M.bbox[1])*1e5),Math.round((l.gps.lat-M.bbox[0])*1e5),l.id]);}
+/* is this place inside the area the worker is responsible for? Returns "" or the reason why not. */
+function lmArea(g){const w=me(),r=w.role;if(!["prom","lnt","ln"].includes(r))return "";
+  const ids=new Set(r==="ln"?[w.id]:lmBelow(w).concat([w.id])),hs=S.hh.filter(h=>ids.has(h.ln)&&h.cen&&h.cen.gps);if(!hs.length)return "";
+  let best=1e12;for(const h of hs){const p=bdM(h.cen.gps.lat,h.cen.gps.lon,g.lat,g.lon),d=Math.hypot(p[0],p[1]);if(d<best)best=d;}
+  return best<=LMNEAR+(g.acc||0)?"":"This place is about "+Math.round(best/10)*10+" m from the nearest household "+(r==="ln"?"of yours":r==="lnt"?"of your Care Group":"of your Care Groups")+". A landmark is added by the person responsible for that area: "+(r==="ln"?"ask your Trainer.":"ask the Administrator.");}
+function lmAgain(){if(UI.tab==="cmap"&&!UI.mode){const y=window.scrollY;render();window.scrollTo(0,y);}}
+function lmLocate(){const F=UI.lm;if(!F)return;const again=()=>{if(UI.lm===F)lmAgain();};
+  if(!navigator.geolocation){F.msg="This tablet cannot give a location, so a landmark cannot be added from it.";return again();}
+  F.busy=true;F.msg="";again();
+  navigator.geolocation.getCurrentPosition(p=>{F.busy=false;const g={lat:+p.coords.latitude.toFixed(6),lon:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy),t:Date.now()};if(!F.gps||g.acc<=F.gps.acc)F.gps=g;again();},
+    e=>{F.busy=false;F.msg=e.code===1?"Location is switched off for this app. Allow it in the tablet's settings, then try again.":"No location found. Step outside, away from walls and roofs, and try again.";again();},
+    {enableHighAccuracy:true,timeout:30000,maximumAge:0});}
+function lmForm(){const F=UI.lm,g=F.gps,why=g?lmArea(g):"";
+  let h='<div class="card" id="lmform"><h3>Add a landmark</h3>'+todo("Stand at the landmark: at its door or gate. The Register records where you are standing.");
+  if(F.busy)h+='<div class="note">Finding your location… Stay where you are.</div>';
+  else if(g)h+='<div class="note '+(why?"bad":g.acc>CZ.poor?"warn":"good")+'">'+(why?esc(why):"Location found, accurate to about "+g.acc+" m."+(g.acc>CZ.poor?" That is poor. Step away from walls and roofs and tap Try again.":""))+"</div>";
+  if(F.msg)h+='<div class="note warn">'+esc(F.msg)+"</div>";
+  h+='<p><label>Name of the landmark<br><input id="lm_name" maxlength="60" placeholder="For example: St. Mark\'s School" value="'+esc(F.name||"")+'" style="width:100%"></label></p>'+
+    '<p><label>What kind of place is it?<br><select id="lm_ty"><option value="">Select here</option>'+PLAB.map((x,i)=>[x,i]).concat([["Other landmark",LMOTHER]]).map(o=>'<option value="'+o[1]+'"'+(F.ty===o[1]?" selected":"")+">"+esc(o[0])+"</option>").join("")+"</select></label></p>"+
+    (F.need?'<div class="note warn">'+esc(F.need)+"</div>":"")+
+    '<div class="row"><button class="pri" data-lm="save"'+(g&&!why&&!F.busy?"":" disabled")+'>Save the landmark</button><button data-lm="gps"'+(F.busy?" disabled":"")+">"+(g?"Try again":"Find my location")+'</button><button data-lm="cancel">Cancel</button></div></div>';
+  return h;}
+function lmCard(){const L=lmList(),can=lmCanAdd(),F=UI.lm;if(!can&&!L.length)return "";
+  let h="";if(F)h+=lmForm();
+  h+='<div class="card"><h3>Landmarks added by workers</h3>'+(L.length?'<table><tr><th>Landmark</th><th>Kind</th><th>Added by</th><th></th></tr>'+L.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(l=>"<tr><td><b>"+esc(l.name)+"</b></td><td>"+esc(lmLab(l.ty))+"</td><td>"+esc(l.byName||"")+'<div class="small muted">'+esc(l.d||"")+'</div></td><td style="white-space:nowrap;text-align:right"><button data-lm="show" data-id="'+l.id+'">Show</button>'+(lmCanRemove(l)?' <button data-lm="del" data-id="'+l.id+'">Remove</button>':"")+"</td></tr>").join("")+"</table>":'<p class="muted">None yet.</p>')+
+    (can&&!F?'<div class="row"><button class="pri" data-lm="add">Add a landmark</button></div><p class="small muted">For a clinic, school, church, mosque, market, meeting site or other place that people know and that the map does not show. '+({admin:"You can add one anywhere.",sup:"You can add one anywhere.",enum:"You can add one anywhere you work.",prom:"You can add one in the area of your Care Groups.",lnt:"You can add one in your Care Group area.",ln:"You can add one near your own households."})[me().role]+" On the map it has an orange ring.</p>":"")+"</div>";
+  return h;}
+function lmStart(){UI.lm={gps:null,busy:false,msg:"",name:"",ty:null,need:""};if(UI.tab!=="cmap"||UI.mode){UI.tab="cmap";UI.mode=null;UI.F=null;render();}else lmAgain();lmLocate();setTimeout(()=>{const e=document.getElementById("lmform");if(e)e.scrollIntoView({block:"start"});},60);}
+/* example mode: a few landmarks, so that the map shows how they look */
+function exLm(){if(S.lm.length)return;const at=(ids,dx,dy)=>{const hs=S.hh.filter(h=>ids.includes(h.ln)&&h.cen&&h.cen.gps);if(!hs.length)return null;return {lat:+(hs.reduce((t,h)=>t+h.cen.gps.lat,0)/hs.length+dy).toFixed(6),lon:+(hs.reduce((t,h)=>t+h.cen.gps.lon,0)/hs.length+dx).toFixed(6),acc:6,t:0};};
+  const W=id=>IX.w[id]||S.w.find(w=>w.id===id),lns=t=>S.w.filter(w=>w.role==="ln"&&w.lnt===t).map(w=>w.id);
+  [["t1",lns("t1"),0,0,"Care Group 1 meeting site (example)",13],["l1",["l1"],.0003,.0002,"Borehole by the lane (example)",12],["adm",lns("t2"),0,0,"Salvation Army clinic (example)",4],["adm",lns("t3"),.0003,-.0002,"Primary school (example)",3]]
+    .forEach((x,i)=>{const w=W(x[0]),g=w&&at(x[1],x[2],x[3]);if(g)S.lm.push({id:"lm_e"+i,by:w.id,byName:w.role==="admin"?"Administrator":w.name,role:w.role,name:x[4],ty:x[5],gps:g,d:TODAY});});}
+if(typeof document!=="undefined"){
+  document.addEventListener("input",e=>{const F=UI.lm;if(!F)return;if(e.target.id==="lm_name")F.name=e.target.value;if(e.target.id==="lm_ty")F.ty=e.target.value===""?null:+e.target.value;});
+  document.addEventListener("click",e=>{const b=e.target.closest("[data-lm]");if(!b)return;const A=b.dataset.lm,F=UI.lm;
+    if(A==="add"){if(lmCanAdd())lmStart();return;}
+    if(A==="cancel"){UI.lm=null;return lmAgain();}
+    if(A==="gps")return lmLocate();
+    if(A==="save"){if(!F||!F.gps||!lmCanAdd()||lmArea(F.gps))return;const name=(F.name||"").replace(/\s+/g," ").trim();
+      if(name.length<2||F.ty===null){F.need=name.length<2?"Type the name of the landmark.":"Choose what kind of place it is.";return lmAgain();}
+      const w=me();S.lm.push({id:uid("lm"),by:w.id,byName:w.role==="admin"?"Administrator":w.name||"",role:w.role,name:name.slice(0,60),ty:F.ty,gps:F.gps,d:TODAY});
+      UI.lm=null;UI.note=["The landmark "+name+" is on the map.","good"];return lmAgain();}
+    if(A==="show"){const l=S.lm.find(x=>x.id===b.dataset.id),M=MAPS.cur,st=MV.cmap;if(!l||!M||!st)return;mapPrep(M);st.cx=(l.gps.lon-M.bbox[1])*1e5*M._kx;st.cy=(l.gps.lat-M.bbox[0])*1e5;st.k=Math.max(st.k,2.2);render();const cv=document.getElementById("cmap");if(cv)cv.scrollIntoView({block:"center"});return;}
+    if(A==="del"){const l=S.lm.find(x=>x.id===b.dataset.id);if(!l||!lmCanRemove(l)||!confirm("Remove the landmark "+l.name+" from the map?"))return;l.gone=1;return lmAgain();}});}
 /* ---------- Neighbor Groups and Care Group areas ----------
    A Neighbor Group (NG) is the set of neighbouring households that one Leader Neighbor visits.
    A Care Group area is the set of Neighbor Groups served by one Leader Neighbor Trainer.
@@ -2894,7 +2967,7 @@ function kpcSeedT(){const R=rng(1128),per={B:30,C:70,S:15,D:25,E:35,F:30,G:25,H:
    see server/setup.sql. */
 // Public values, safe to publish (the same as the key every visitor's browser receives).
 const SERVER=window.CMD_SERVER||{url:"https://zxyftmpskbhtjretacig.supabase.co",key:"sb_publishable_aRJWlS41yCDBQLrI_J_HPQ_dqBQZfP5"};
-const TYPES=["hh","p","v","ref","ev","gm","q","hv","k","ks"];   // k, ks: KPC interviews and sampled households, kept by the census pairs   // an Enumerator may send households, people and referrals only
+const TYPES=["hh","p","v","ref","ev","gm","q","hv","k","ks","lm"];   // lm: landmarks added by the workers (lm.js)   // k, ks: KPC interviews and sampled households, kept by the census pairs   // an Enumerator may send households, people and referrals only
 const L={mode:null,auth:null,seq:0,meta:{},dirty:{},last:null,msg:"",syncMsg:"",busy:false,welcome:"start"};
 const SNAP=new Map();   // record key -> JSON as last stored, to find records changed on this tablet
 const live=()=>L.mode==="live";
@@ -2917,7 +2990,7 @@ function store(){if(!live()||!IDB.db)return;const recs={};for(const ty of TYPES)
 function wipeRecords(){for(const ty of TYPES)S[ty].length=0;S.w.length=0;SNAP.clear();L.meta={};L.dirty={};L.seq=0;L.last=null;planReset();bdApply(null);}
 
 /* which worker owns a record: the household's Leader Neighbor; for a QIVC, the worker observed */
-function ownerOf(ty,r){if(ty==="hh")return r.ln;if(ty==="k")return r.by;if(ty==="ks")return r.enumId;if(ty==="gm")return r.ln;if(ty==="q")return r.wid;
+function ownerOf(ty,r){if(ty==="lm")return r.by;if(ty==="hh")return r.ln;if(ty==="k")return r.by;if(ty==="ks")return r.enumId;if(ty==="gm")return r.ln;if(ty==="q")return r.wid;
   const pid=r.p||(ty==="p"?r.id:null),p=ty==="p"?r:IX.p[pid],h=IX.hh[(p&&p.hh)||r.hh];return h?h.ln:null;}
 
 /* find records changed on this tablet since they were last stored */
