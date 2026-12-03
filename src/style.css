@@ -147,3 +147,5 @@ a.abtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;b
 .seg button .pen{margin:2px 0 0;text-align:left}
 .seg button.on .pen{color:inherit;opacity:.85}
 .plang .seg button:disabled{opacity:.5}
+.trline textarea{width:100%;font:inherit;font-size:18px;line-height:1.4;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);resize:vertical}
+.trline textarea:focus{outline:3px solid var(--accent);outline-offset:1px}

@@ -27,7 +27,7 @@ create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists public.cmd_workers (
   id           text primary key,
-  role         text not null check (role in ('admin','clinic','prom','lnt','ln','enum','sup')),
+  role         text not null check (role in ('admin','clinic','prom','lnt','ln','enum','sup','tr')),
   name         text not null,
   lnt_id       text,            -- for a Leader Neighbor: her Trainer
   prom_id      text,            -- for a Trainer: her Promoter
@@ -188,7 +188,7 @@ begin
     if coalesce(p_pin, '') <> '' or not w.active then delete from public.cmd_sessions where worker_id = v_id; end if;
     return jsonb_build_object('ok', true, 'worker', public.cmd_worker_json(w, true));
   end if;
-  if v_role not in ('clinic', 'prom', 'lnt', 'ln', 'enum', 'sup') or coalesce(trim(p_worker->>'name'), '') = '' or coalesce(length(p_pin), 0) < 6
+  if v_role not in ('clinic', 'prom', 'lnt', 'ln', 'enum', 'sup', 'tr') or coalesce(trim(p_worker->>'name'), '') = '' or coalesce(length(p_pin), 0) < 6
      or coalesce(length(trim(p_worker->>'code')), 0) < 3 then return jsonb_build_object('ok', false, 'error', 'bad_input'); end if;
   if v_role = 'lnt' then   -- a Trainer: belongs to a Promoter and leads a new Care Group
     v_prom := p_worker->>'prom';
@@ -534,5 +534,51 @@ end $$;
 
 revoke execute on function public.cmd_bound_set(text, jsonb, text), public.cmd_bound_get(text) from public;
 grant execute on function public.cmd_bound_set(text, jsonb, text), public.cmd_bound_get(text) to anon, authenticated;
+
+-- The translations of the counselling pages. Kept in the settings row 'tr':
+--    {"v": version, "langs": {"ha": {"on": true, "rev": false, "revby": name, "revat": date, "d": {"English line": ["text", "who", "date"]}}}}
+--    A tablet sends only the lines that changed, and the server puts them into the row, so two Translators working on
+--    different languages, or on different lines, do not overwrite each other. An empty line removes the entry, which
+--    brings back the draft built into the Register. It holds no information about any person or household.
+create or replace function public.cmd_tr_set(p_token text, p_lang text, p_lines jsonb, p_flags jsonb)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cmd_workers; cur jsonb; lg jsonb; d jsonb; k text; val jsonb; today text := to_char(now(), 'YYYY-MM-DD');
+begin
+  me := public.cmd_me(p_token);
+  if me.role not in ('admin', 'tr') then return jsonb_build_object('ok', false, 'error', 'not_allowed'); end if;
+  p_lines := coalesce(p_lines, '{}'::jsonb); p_flags := coalesce(p_flags, '{}'::jsonb);
+  if coalesce(p_lang, '') !~ '^[a-z]{2,3}$' or p_lang = 'en' or jsonb_typeof(p_lines) <> 'object' or jsonb_typeof(p_flags) <> 'object' or length(p_lines::text) > 300000
+    then return jsonb_build_object('ok', false, 'error', 'bad_input'); end if;
+  select body into cur from public.cmd_settings where key = 'tr' for update;
+  cur := coalesce(cur, '{"langs":{}}'::jsonb);
+  if jsonb_typeof(cur->'langs') is distinct from 'object' then cur := cur || '{"langs":{}}'::jsonb; end if;
+  lg := coalesce(cur->'langs'->p_lang, '{}'::jsonb);
+  d := case when jsonb_typeof(lg->'d') = 'object' then lg->'d' else '{}'::jsonb end;
+  for k, val in select * from jsonb_each(p_lines) loop
+    if length(k) > 2000 then continue; end if;
+    if jsonb_typeof(val) <> 'string' or btrim(val #>> '{}') = '' then d := d - k;
+    else d := d || jsonb_build_object(k, jsonb_build_array(left(btrim(val #>> '{}'), 2000), me.name, today)); end if;
+  end loop;
+  lg := lg || jsonb_build_object('d', d);
+  if jsonb_typeof(p_flags->'on') = 'boolean' then lg := lg || jsonb_build_object('on', p_flags->'on'); end if;
+  if jsonb_typeof(p_flags->'rev') = 'boolean' then lg := lg || jsonb_build_object('rev', p_flags->'rev', 'revby', me.name, 'revat', today); end if;
+  cur := jsonb_set(cur, array['langs', p_lang], lg, true) || jsonb_build_object('v', (extract(epoch from clock_timestamp()) * 1000)::bigint::text, 'by', me.name);
+  if length(cur::text) > 1500000 then return jsonb_build_object('ok', false, 'error', 'too_large'); end if;
+  insert into public.cmd_settings(key, body) values ('tr', cur) on conflict (key) do update set body = excluded.body, updated_at = now();
+  return jsonb_build_object('ok', true, 'body', cur);
+end $$;
+
+-- The translations: any signed-in worker.
+create or replace function public.cmd_tr_get(p_token text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cmd_workers;
+begin
+  me := public.cmd_me(p_token);
+  return (select body from public.cmd_settings where key = 'tr');
+end $$;
+
+revoke execute on function public.cmd_tr_set(text, text, jsonb, jsonb), public.cmd_tr_get(text) from public;
+grant execute on function public.cmd_tr_set(text, text, jsonb, jsonb), public.cmd_tr_get(text) to anon, authenticated;
+
 
 notify pgrst, 'reload schema';

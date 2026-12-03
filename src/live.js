@@ -71,7 +71,7 @@ async function sync(){if(!live()||L.busy||!L.auth||!L.auth.token)return;if(!navi
       for(const k of keys.slice(i,i+200))delete L.dirty[k];}
     try{await rpc("cmd_synced",{p_token:L.auth.token,p_waiting:Object.keys(L.dirty).length});}catch(e){if(e.code==="offline"||e.code==="not_signed_in")throw e;}   // absent until SQL update 0.38 has been run
     await refreshWorkers();
-    const cfg=await rpc("cmd_settings_get",{p_token:L.auth.token});applyCfg(cfg);lastCfg=JSON.stringify(cfgPart());mapSync();await planSync();await bdSync();
+    const cfg=await rpc("cmd_settings_get",{p_token:L.auth.token});applyCfg(cfg);lastCfg=JSON.stringify(cfgPart());mapSync();await planSync();await bdSync();await trSync();
     let got=0,guard=0;
     while(guard++<200){const r=await rpc("cmd_pull",{p_token:L.auth.token,p_since:L.seq});got+=applyPulled(r.records||[]);L.seq=r.seq||L.seq;if(!r.count||r.count<1000)break;}
     index();scan();L.dirty={...L.dirty};L.last=Date.now();
@@ -116,8 +116,8 @@ function vWorkersLive(){const g=r=>S.w.filter(w=>w.role===r&&w.active!==false),s
   const row=w=>"<tr><td>"+esc(ROLE[w.role])+"</td><td>"+esc(w.name)+"</td><td>"+esc(w.code||"")+"</td><td>"+(w.role==="lnt"?"Care Group "+w.cg+(w.prom&&IX.w[w.prom]?" · Promoter "+esc(IX.w[w.prom].name):""):w.role==="ln"?"Care Group "+w.cg+(w.lnt&&IX.w[w.lnt]?" · Trainer "+esc(IX.w[w.lnt].name):""):"")+"</td><td>"+syncChip(w)+"</td></tr>";
   const add=(title,role,extra)=>"<div class='card'><h3>"+title+"</h3><div class='row'><input id='nw_"+role+"_name' placeholder='Name' class='grow'><input id='nw_"+role+"_code' placeholder='Sign-in name' autocapitalize='none' style='width:150px'><input id='nw_"+role+"_pin' placeholder='PIN (6+ digits)' inputmode='numeric' style='width:140px'>"+(extra||"")+"<button data-act='addworker' data-role='"+role+"'>Add</button></div></div>";
   let o="<h1>Workers</h1>"+(L.msg?'<div class="note">'+esc(L.msg)+"</div>":"");L.msg="";
-  o+="<div class='card'>"+tbl(["Role","Name","Sign-in name","Covers","Tablet last connected"],["admin","prom","clinic","sup","lnt","ln","enum"].flatMap(r=>g(r).map(row)))+"</div>";
-  o+=add("Add a Promoter (CHO)","prom")+add("Add a clinic user","clinic")+add("Add an Enumerator pair (census). One sign-in name and one tablet for each pair","enum")+add("Add a Survey supervisor. Sees the census and the KPC survey, and records nothing","sup");
+  o+="<div class='card'>"+tbl(["Role","Name","Sign-in name","Covers","Tablet last connected"],["admin","prom","clinic","sup","tr","lnt","ln","enum"].flatMap(r=>g(r).map(row)))+"</div>";
+  o+=add("Add a Promoter (CHO)","prom")+add("Add a clinic user","clinic")+add("Add an Enumerator pair (census). One sign-in name and one tablet for each pair","enum")+add("Add a Survey supervisor. Sees the census and the KPC survey, and records nothing","sup")+add("Add a Translator. Writes and corrects the Hausa, Twi, Ewe and Ga text of the counselling pages, and sees no household or person","tr");
   o+=g("prom").length?add("Add a Leader Neighbor Trainer (starts a new Care Group)","lnt",sel("nw_lnt_sup",g("prom"),w=>"Promoter: "+w.name)):"<div class='card'><p class='muted'>Add a Promoter first. Each Trainer belongs to a Promoter.</p></div>";
   o+=g("lnt").length?add("Add a Leader Neighbor","ln",sel("nw_ln_sup",g("lnt"),w=>"Care Group "+w.cg+" · "+w.name)):"<div class='card'><p class='muted'>Add a Trainer first. Each Leader Neighbor belongs to a Trainer's Care Group.</p></div>";
   const all=S.w.filter(w=>w.role!=="admin"&&w.active!==false);
@@ -148,7 +148,7 @@ async function boot(){await IDB.open();await mapBoot();const st=IDB.db?await IDB
   if(!ex&&st&&st.mode==="live"&&st.auth){L.mode="live";LIVE=true;L.auth=st.auth;L.seq=st.seq||0;L.meta=st.meta||{};L.dirty=st.dirty||{};L.last=st.last||null;applyCfg(st.cfg);
     S.w.push(...(st.w||[]));for(const ty of TYPES)S[ty].push(...((st.recs||{})[ty]||[]));index();for(const ty of TYPES)for(const r of S[ty])SNAP.set(rk(ty,r.id),JSON.stringify(r));
     lastCfg=JSON.stringify(cfgPart());if(L.auth.worker)UI.who=L.auth.worker.id;
-    try{const pl=await IDB.get("plan");if(pl)planApply(pl);}catch(e){}await bdBoot();}
+    try{const pl=await IDB.get("plan");if(pl)planApply(pl);}catch(e){}await bdBoot();await trBoot();}
   render();if(ex){const b=document.querySelector('button[data-act="example"]');if(b)b.click();}else if(live()&&L.auth.token)sync();}
 
 /* The welcome screen comes first; the app's own screens need a worker (example or signed in). */
