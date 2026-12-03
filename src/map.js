@@ -8,12 +8,17 @@
    A building or line is a flat list of whole numbers: x,y of the first point (1 unit = 0.00001 degree, about 1 m, from the south-west corner), then the steps to each next point. */
 const RTYPES=["trunk","primary","secondary","tertiary","unclassified","residential","living_street","service","pedestrian","footway","path","steps","track"];
 const PTYPES=["mosque","church","worship","school","health","bank","market","toilets"];
-const PLAB=["Mosque","Church","Place of worship","School","Clinic or hospital","Bank","Market","Public toilet"],PMARK=["M","C","W","S","+","B","Mk","T"],PPRI=[1,1,1,2,0,4,3,5];
+const PLAB=["Mosque","Church","Place of worship","School","Clinic or hospital","Bank","Market","Public toilet","Pharmacy","Fuel station","Police station","Bus or lorry station","Water point","Community centre","Sports field","Hotel or guest house","Supermarket"],
+  PMARK=["M","C","W","S","+","B","Mk","T","Rx","F","P","Bs","Wt","Cc","Sp","H","Su"],PPRI=[1,1,1,2,0,4,3,5,2,3,2,3,4,3,5,5,5];   // PPRI: which is drawn first where two would overlap; 4 and 5 appear only when zoomed in closer
 function poiType(t){if(!t)return -1;const a=t.amenity;
   if(a==="place_of_worship"||t.building==="mosque"||t.building==="church")return t.religion==="muslim"||t.building==="mosque"?0:t.religion==="christian"||t.building==="church"?1:2;
   if(a==="school"||a==="kindergarten"||a==="college"||a==="university")return 3;
   if(a==="clinic"||a==="hospital"||a==="doctors"||t.healthcare==="clinic"||t.healthcare==="hospital"||t.healthcare==="centre")return 4;
-  if(a==="bank")return 5;if(a==="marketplace")return 6;if(a==="toilets")return 7;return -1;}
+  if(a==="bank")return 5;if(a==="marketplace")return 6;if(a==="toilets")return 7;
+  if(a==="pharmacy"||t.shop==="chemist"||t.healthcare==="pharmacy")return 8;if(a==="fuel")return 9;if(a==="police")return 10;if(a==="bus_station"||a==="taxi")return 11;
+  if(a==="drinking_water"||a==="water_point"||t.man_made==="water_well"||t.man_made==="water_tap")return 12;if(a==="community_centre"||a==="townhall"||a==="social_centre")return 13;
+  if(t.leisure==="stadium"||(t.leisure==="pitch"&&/soccer|football/.test(String(t.sport||""))))return 14;   // football fields only: tennis and basketball courts are too many
+  if(/^(hotel|guest_house|hostel|motel)$/.test(String(t.tourism||"")))return 15;if(t.shop==="supermarket")return 16;return -1;}
 const MAPMAX=25;          // largest map area, km2
 const MAPOSM="© OpenStreetMap contributors";
 const bboxKm2=b=>Math.abs((b[2]-b[0])*111.32*(b[3]-b[1])*111.32*Math.cos((b[0]+b[2])/2*Math.PI/180));
@@ -82,7 +87,7 @@ function mapDraw(cv,M,items,sel){mapPrep(M);const st=MV[cv.id],dpr=window.device
   // landmarks and street names, when the map is zoomed in enough to read them. A name is left out where it would cover another.
   {const FT="system-ui,sans-serif",boxes=[],free=(x,y,w,h)=>{for(const b of boxes)if(x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3]&&y+h>b[1])return false;boxes.push([x,y,w,h]);return true;};
    c.textBaseline="middle";
-   if(k>=.7)for(const q of M._ps){if(q[0]>=5&&k<1.2)continue;const x=X(q[2]),y=Y(q[3]);if(x<-10||x>W+10||y<-10||y>H+10)continue;
+   if(k>=.7)for(const q of M._ps){if(PPRI[q[0]]>=4&&k<1.2)continue;const x=X(q[2]),y=Y(q[3]);if(x<-10||x>W+10||y<-10||y>H+10)continue;
      const lab=q[1]||PLAB[q[0]];c.font="600 11px "+FT;const tw=c.measureText(lab).width;if(!free(x-9,y-9,tw+24,18))continue;
      c.beginPath();c.arc(x,y,7.5,0,6.3);c.fillStyle="#fff";c.fill();c.lineWidth=1.4;c.strokeStyle="#4a3f7a";c.stroke();
      c.fillStyle="#3d3266";c.textAlign="center";c.font="700 "+(PMARK[q[0]].length>1?8:10)+"px "+FT;c.fillText(PMARK[q[0]],x,y+.5);
