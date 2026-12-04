@@ -15,9 +15,11 @@ const trOn=l=>{const v=trL(l).on;return v===undefined?!!TRX[l]:!!v;};          /
 const trRev=l=>!!trL(l).rev;                                                    // reviewed by a native speaker: the "draft" label goes
 const trCan=()=>{const w=typeof me==="function"?me():null;return !!w&&(w.role==="admin"||w.role==="tr");};
 const trStrings=()=>{const out=[],seen=new Set(),K=["Page title","Question to ask","Message","Small action"];
-  for(const k of trPageKeys()){const P=PAGES[k];[[P[1],0],[P[2],1],...P[3].map(m=>[m,2]),...P[4].map(c=>[c,3])].forEach(([t,kind])=>{if(!seen.has(t)){seen.add(t);out.push({s:t,pg:k,kind:K[kind]});}});}
+  for(const k of trPageKeys()){const P=PAGES[k];if(!P)continue;[[P[1],0],[P[2],1],...P[3].map(m=>[m,2]),...P[4].map(c=>[c,3])].forEach(([t,kind])=>{if(!seen.has(t)){seen.add(t);out.push({s:t,pg:k,kind:K[kind]});}});}
+  if(typeof pzList==="function")for(const z of pzList())[[z.q,"Pulse survey question"],...z.opts.map(t=>[t,"Pulse survey answer"])].forEach(([t,kind])=>{if(!seen.has(t)){seen.add(t);out.push({s:t,pg:"_pulse",kind});}});
   return out;};
-const trPageKeys=()=>{const o=typeof PORDER!=="undefined"?PORDER.slice():[];for(const k in PAGES)if(!o.includes(k))o.push(k);return o;};
+const trPageKeys=()=>{const o=typeof PORDER!=="undefined"?PORDER.slice():[];for(const k in PAGES)if(!o.includes(k))o.push(k);if(typeof pzList==="function"&&pzList().length)o.push("_pulse");return o;};
+const trPgName=k=>k==="_pulse"?"Pulse survey questions":PAGES[k][1];
 const trCount=l=>trStrings().filter(x=>trText(l,x.s)).length;
 let PLANG="en";try{const x=localStorage.getItem("cmd_plang");if(x&&PLANGS.some(l=>l[0]===x))PLANG=x;}catch(e){}
 const plang=()=>PLANG!=="en"&&(trOn(PLANG)||trCan())?PLANG:"en";
@@ -59,7 +61,7 @@ function trNote(){const el=document.getElementById("trnote");if(!el)return;const
   el.className="note "+(TRS.msg?TRS.msg[1]:n?"warn":"good");el.textContent=TRS.msg?TRS.msg[0]:!trLive()?"Example mode: changes stay on this device until the page is closed, and nothing is sent to a server.":n?n+" change"+(n===1?"":"s")+" waiting to be sent.":"Every change is saved on the server. The other tablets receive it at their next sync.";}
 function vTrans(){if(!trCan())return "<h1>Translations</h1><p class='muted'>Only a Translator or the Administrator can open this page.</p>";
   const LG=PLANGS.filter(l=>l[0]!=="en"),all=trStrings(),N=all.length;if(!UI.trl||!LG.some(l=>l[0]===UI.trl))UI.trl=LG[0][0];const l=UI.trl,nm=plName(l),keys=trPageKeys();
-  if(!UI.trp||!PAGES[UI.trp])UI.trp=keys[0];const miss=k=>all.filter(x=>x.pg===k&&!trText(l,x.s)).length,done=trCount(l);
+  if(!UI.trp||!keys.includes(UI.trp))UI.trp=keys[0];const miss=k=>all.filter(x=>x.pg===k&&!trText(l,x.s)).length,done=trCount(l);
   let o="<h1>Translations</h1><p class='muted'>The counselling pages and the small actions can be shown in Hausa, Twi, Ewe and Ga. Correct a line or write a new one here. The Leader Neighbors see the result on their counselling pages after their tablets next sync, with the English in small letters under each line.</p>"+
     '<div id="trnote" class="note"></div>'+
     '<div class="card"><h3>Language</h3><div class="seg">'+LG.map(x=>'<button data-trl="'+x[0]+'" class="'+(x[0]===l?"on":"")+'">'+x[1]+'<span class="pen">'+trCount(x[0])+" of "+N+" lines"+(trOn(x[0])?"":" · off")+"</span></button>").join("")+"</div></div>"+
@@ -70,7 +72,7 @@ function vTrans(){if(!trCan())return "<h1>Translations</h1><p class='muted'>Only
         '<p class="small muted">'+(trRev(l)?"Marked as reviewed"+(trL(l).revby?" by "+esc(trL(l).revby)+(trL(l).revat?" on "+fmtD(trL(l).revat):""):"")+". The pages no longer carry the label \"draft\".":"Not yet: the pages carry the label \"draft translation, not yet reviewed by a native speaker\".")+"</p></div>"+
       '<div class="q"><label>Buttons, menus, questions of the visit form and reports</label><p class="small muted">Not yet available for translation. They stay in English.</p></div></div>';
   const i=keys.indexOf(UI.trp),rows=all.filter(x=>x.pg===UI.trp&&(!UI.trmiss||!trText(l,x.s)));
-  o+='<div class="card"><h3>Page</h3><div class="row"><select data-trp class="grow">'+keys.map(k=>'<option value="'+k+'"'+(k===UI.trp?" selected":"")+">"+esc(PAGES[k][1])+(miss(k)?" · "+miss(k)+" to do":"")+"</option>").join("")+"</select>"+
+  o+='<div class="card"><h3>Page</h3><div class="row"><select data-trp class="grow">'+keys.map(k=>'<option value="'+k+'"'+(k===UI.trp?" selected":"")+">"+esc(trPgName(k))+(miss(k)?" · "+miss(k)+" to do":"")+"</option>").join("")+"</select>"+
     '<button data-trgo="'+(keys[i-1]||"")+'"'+(i>0?"":" disabled")+'>‹ Previous</button><button class="pri" data-trgo="'+(keys[i+1]||"")+'"'+(i<keys.length-1?"":" disabled")+">Next ›</button></div>"+
     '<div class="row"><button data-trmiss="'+(UI.trmiss?0:1)+'">'+(UI.trmiss?"Showing only the lines with no "+nm+": show every line":"Show only the lines with no "+nm)+"</button></div>"+
     '<p class="small muted">A line used on several pages is listed once, under the first page that uses it. A change is saved when you leave the box. Keep numbers, NHIS, BP, TB, HIV, ART and 112 as they are. The small actions are said by the person, so write them in the first person.</p></div>';

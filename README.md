@@ -2,9 +2,19 @@
 
 A home visit register with built-in counselling pages for hypertension and diabetes (cardiometabolic disease, CMD). It is written for the Salvation Army and Impact Global Health Alliance (IGHA) demonstration of the census-based, impact-oriented approach with Care Groups (CBIO+) in urban Ghana.
 
-Build 0.43. The app opens on a welcome screen with two choices:
+Build 0.44. The app opens on a welcome screen with two choices:
 
 **New in build 0.42.2: more landmarks on the map.** No SQL. A map fetched from now on also shows pharmacies, fuel stations, police stations, bus and lorry stations, water points, community centres, football fields, hotels and guest houses, and supermarkets, where OpenStreetMap has them. A map saved earlier (and the built-in map) keeps its old landmarks until the Administrator fetches the area again. The screen Choose a new map area has a button that copies the lines to paste into overpass-turbo, and the Instructions (PDF) were updated.
+
+**New in build 0.44: pulse surveys, and an "i" beside the settings that need explaining.**
+
+- **Pulse surveys enabled (Settings, Administrator):** off unless turned on. When on, the Administrator writes one question with two to four answers, its first and last day, and whether every person in care or a sample of about N people is asked. One question is asked at a time, and its words cannot be changed once it is sent out.
+- **In the home visit:** during those dates the Leader Neighbor sees the card "A question from the project" after the blood pressure, for each person with high blood pressure or diabetes, once for each person. The answers start unanswered, and the last choice is always "Not asked, or declined to answer". The card is not shown when the visit finds an emergency.
+- **Lead time:** tablets that connect about twice a month receive a question only at their next sync, so Settings asks for two to three weeks' notice and shows how many Leader Neighbors' tablets have connected since the question was sent out.
+- **Reports (Administrator, Promoters):** each answer with its number and percentage, and the percentages by Care Group.
+- **Translations:** the question and its answers appear on the Translations tab as "Pulse survey questions", so the Translator can write them in Hausa, Twi, Ewe or Ga.
+- **"i" buttons in Settings:** beside the baseline KPC switch, the interviews slider, the two numbers behind the sampling interval, Draw the sample, the modelled events averted, and the pulse survey switch and choices.
+- No server change: the questions travel with the other settings, and each answer is part of its visit record (`v.pz`).
 
 **New in build 0.43: landmarks added by workers.** Run `server/update-0.43.sql` once; until then a landmark stays on the tablet where it was added. On the Map page, and on the Census page of an Enumerator, **Add a landmark** records the place where the worker is standing, with a name and a kind (the kinds that a fetched map shows, or "Other landmark"). On the map it has an orange ring and its name. The Administrator, the Survey supervisor and an Enumerator add one anywhere; a Promoter, a Trainer and a Leader Neighbor within 500 m of a household of her own area. A landmark is seen by the worker who added it, by those above her (her Trainer, her Promoter, the Administrator, the Survey supervisor and the clinic) and by those below (everyone sees the Administrator's and the Survey supervisor's; a Promoter's reach her Trainers and their Leader Neighbors; a Trainer's reach her Leader Neighbors, for example the Care Group meeting site). The worker who added it removes it; a Trainer or Promoter also those of the workers under her, and the Administrator any. Landmarks are records of a new type (`lm`). The example data has four.
 

@@ -175,6 +175,8 @@ const screenPos=p=>!p.dm.dx&&!p.dm.ruledOut&&fingers(p).some(gluPos);
 function riskScore(p){if(!p.waist)return null;const A=CFG.adrs,h=p.htn.dx||elev(lastBP(p))?1:0;return 100/(1+Math.exp(-(A.b0+A.age*p.age+A.waist*p.waist+A.htn*h)));}
 const riskHigh=p=>{const r=riskScore(p);return r!=null&&r>CFG.adrs.cut;};
 /* "i" button: touch it to read about the African Diabetes Risk Score. With a person, it also shows that person's own figures. */
+/* A small round "i" that opens an explanation in place. Used in Settings wherever a switch, slider or number is not clear from its name. */
+const inf=(title,...ps)=>'<details class="inf"><summary aria-label="About: '+esc(title)+'" title="What is this?">i</summary><div class="infbox"><h4>'+esc(title)+"</h4>"+ps.map(x=>"<p>"+x+"</p>").join("")+"</div></details>";
 function adrsInfo(p){const A=CFG.adrs,w=x=>imp()?(x/2.54).toFixed(1)+" inches":Math.round(x)+" cm",sc=(age,wa,h)=>100/(1+Math.exp(-(A.b0+A.age*age+A.waist*wa+A.htn*h)));let own="";
   if(p&&p.waist){const h=p.htn.dx||elev(lastBP(p));own="<p><b>"+esc(p.name)+" scores "+riskScore(p).toFixed(1)+".</b> Age "+p.age+", waist "+w(p.waist)+", high blood pressure: "+(h?"yes":"no")+".</p>";}
   return '<details class="inf"><summary aria-label="About the African Diabetes Risk Score" title="About this score">i</summary><div class="infbox"><h4>African Diabetes Risk Score</h4>'+own+
@@ -365,7 +367,7 @@ function build(){
   // out-of-stock reports: each example visit with that reason carries one; those more than twelve days old were answered by the Promoter and passed on
   for(const v of S.v)if(v.why==="stock"){const p=IX.p[v.p],w=IX.w[v.by],pr=w&&IX.w[w.lnt]?IX.w[w.lnt].prom:"pr1";v.stk={meds:p.meds.slice(0,1)};
     if(diff(TODAY,v.d)>12)v.stk.fu=[{d:addD(v.d,2),by:pr,st:"in",told:addD(v.d,4)}];}
-  czSeed();index();modSeed();index();exGps();exLm();exPlan();exBound();index();kpcSeed();index();kpcSeedT();
+  czSeed();index();modSeed();index();exGps();exLm();exPlan();exBound();index();kpcSeed();index();kpcSeedT();pzSeed();
   /* When each example tablet last connected (build 0.38): Leader Neighbors at one of the last two Care Group meetings, a few longer ago. Its own random sequence. */
   {const B=rng(1201);for(const w of S.w){const r=B(),d=w.role==="ln"?(r<.08?17+Math.floor(B()*9):r<.55?3:11):w.role==="enum"||w.role==="sup"?null:Math.floor(B()*2);if(d!=null){w.sync=addD(TODAY,-d)+"T10:00:00Z";w.wait=0;}}}
   /* Attendance (build 0.37). Uses its own random sequence and runs last, so the rest of the example data is unchanged.
