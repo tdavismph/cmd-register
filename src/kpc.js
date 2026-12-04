@@ -27,6 +27,9 @@ const KQ=[
  ["C3","C","What things make a person more likely to get diabetes?","mul",[["A","Overweight or obesity"],["B","Too little physical activity"],["C","Unhealthy diet, including sugary food and drinks"],["D","Diabetes in the family"],["E","Older age"],["F","Diabetes during pregnancy"],["X","Other"],["Z","Don't know"]],null,"Do not read the answers. Tap every one mentioned, then ask: Anything else?"],
  ["C5","C","Once a person starts medicine for high blood pressure or diabetes, for how long does he or she usually need to take it?","ch",[["1","For life, or with no fixed end"],["2","Until the blood pressure or sugar is normal"],["3","Until he or she feels well"],["4","Only when there are symptoms"],["7","Other"],["8","Don't know"]],null,"Do not read the answers."],
  ["C6","C","Do you think that eating too much salt or salty sauce can cause a health problem?","ch",KYND],
+ ["C7","C","What are the signs that a person may be having a stroke?","mul",[["A","Face drooping on one side"],["B","Weakness or numbness of an arm or leg, especially on one side"],["C","Trouble speaking, or speech that is strange or hard to understand"],["D","Sudden loss of sight or blurred sight"],["E","Sudden very bad headache"],["F","Sudden confusion"],["G","Sudden loss of balance, or trouble walking"],["X","Other"],["Z","Don't know"]],null,"Do not read the answers. Tap every one mentioned, then ask: Anything else?"],
+ ["C8","C","If a person in your house suddenly showed signs of a stroke, what should the family do first?","ch",[["1","Take the person to a hospital at once, or call 112"],["2","Wait to see whether it gets better"],["3","Give herbs, or pray, first"],["4","Go to a pharmacy or chemical seller"],["7","Other"],["8","Don't know"]],null,"Do not read the answers."],
+ ["C9","C","If signs of a stroke go away after a few minutes, what should the person do?","ch",[["1","Go to a hospital or clinic the same day"],["2","Rest, and go only if the signs come back"],["3","Nothing, because the danger has passed"],["7","Other"],["8","Don't know"]],null,"Do not read the answers."],
  ["CS1","S","High blood pressure comes mainly from worrying or thinking too much.","tf",KTFD],
  ["CS2","S","You can tell your blood pressure is high because you get headaches or feel dizzy.","tf",KTFD],
  ["CS3","S","When the blood pressure reading is normal again, a person can stop the medicine.","tf",KTFD],
@@ -217,6 +220,9 @@ const KIND=[
  ["26b","Knowledge","At least 10 of the 12 true-or-false statements correct",k=>1,k=>Object.keys(KRIGHT).filter(c=>k.a[c]===KRIGHT[c]).length>=10],
  ["27","Knowledge","Knows treatment is usually for life",k=>1,k=>k.a.C5==="1"],
  ["28","Knowledge","Knows too much salt can cause health problems",k=>1,k=>k.a.C6==="1"],
+ ["28b","Knowledge","Names at least two signs of a stroke",k=>1,k=>kCount(k.a.C7,["A","B","C","D","E","F","G"])>=2],
+ ["28c","Knowledge","Would take a person with signs of a stroke to hospital at once",k=>1,k=>k.a.C8==="1"],
+ ["28d","Knowledge","Knows that stroke signs that pass still need care the same day",k=>1,k=>k.a.C9==="1"],
  ["29","Practices","Always or often adds salt at the table or in cooking (lower is better)",k=>1,k=>["1","2"].includes(k.a.E5)||["1","2"].includes(k.a.E6)],
  ["30","Practices","Fewer than five servings of fruit and vegetables a day (lower is better)",k=>1,k=>((+k.a.E1||0)*(+k.a.E2||0)+(+k.a.E3||0)*(+k.a.E4||0))/7<5],
  ["31","Practices","Insufficient physical activity, under 600 MET-minutes a week (lower is better)",k=>1,k=>kMET(k.a)<600],
@@ -256,6 +262,8 @@ function kpcSeed(){const R=rng(20261128),pick=a=>a[Math.floor(R()*a.length)],ens
     a.C1=R()<.42+kn?"1":pick(["2","8"]);a.C2=[];for(const [c,pr] of [["A",.45],["B",.3],["C",.12],["D",.08],["E",.35]])if(R()<pr+kn)a.C2.push(c);if(!a.C2.length)a.C2=["Z"];
     a.C3=[];for(const [c,pr] of [["A",.25],["B",.15],["C",.45],["D",.2],["E",.12]])if(R()<pr+kn)a.C3.push(c);if(!a.C3.length)a.C3=["Z"];
     a.C5=R()<.33+kn?"1":pick(["2","3","4","8"]);a.C6=R()<.62+kn*.6?"1":pick(["2","8"]);
+    {const R2=rng(kHash(String(p.id)+"stroke"));a.C7=[];for(const [c,pr] of [["A",.32],["B",.38],["C",.25],["D",.05],["E",.12],["F",.06],["G",.05]])if(R2()<pr+kn*.5)a.C7.push(c);if(!a.C7.length)a.C7=["Z"];
+     a.C8=R2()<.55+kn?"1":["2","3","3","4","8"][Math.floor(R2()*5)];a.C9=R2()<.18+kn?"1":["2","2","3","8"][Math.floor(R2()*4)];}
     for(const c in KRIGHT){const pr=(c==="CS6"||c==="CS12"?.66:c==="CS1"||c==="CS2"?.3:.55)+kn;a[c]=R()<pr?KRIGHT[c]:R()<.5?"8":(KRIGHT[c]==="T"?"F":"T");}
     a.D1=p.sex==="M"&&R()<.09?"1":"2";a.D2=R()<.02?"1":"2";a.D3=R()<(p.sex==="M"?.38:.15)?"1":"2";if(a.D3==="1")a.D4=String(R()<.3?1+Math.floor(R()*4):0);
     a.E1=String(Math.floor(R()*5));if(+a.E1)a.E2=String(1+Math.floor(R()*2));a.E3=String(2+Math.floor(R()*6));if(+a.E3)a.E4=String(1+Math.floor(R()*2.4));

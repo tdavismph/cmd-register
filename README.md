@@ -2,9 +2,15 @@
 
 A home visit register with built-in counselling pages for hypertension and diabetes (cardiometabolic disease, CMD). It is written for the Salvation Army and Impact Global Health Alliance (IGHA) demonstration of the census-based, impact-oriented approach with Care Groups (CBIO+) in urban Ghana.
 
-Build 0.44. The app opens on a welcome screen with two choices:
+Build 0.45. The app opens on a welcome screen with two choices:
 
 **New in build 0.42.2: more landmarks on the map.** No SQL. A map fetched from now on also shows pharmacies, fuel stations, police stations, bus and lorry stations, water points, community centres, football fields, hotels and guest houses, and supermarkets, where OpenStreetMap has them. A map saved earlier (and the built-in map) keeps its old landmarks until the Administrator fetches the area again. The screen Choose a new map area has a button that copies the lines to paste into overpass-turbo, and the Instructions (PDF) were updated.
+
+**New in build 0.45: signs of a stroke that went away (a transient ischaemic attack, TIA).** No SQL.
+
+- **In the home visit:** after "None of these" under Step 1, the Leader Neighbor asks whether, since the last visit (in the past month at a first visit), the person has had any stroke sign that came suddenly and then went away. If Yes: when it began (in the last 7 days, or longer ago) and whether a health worker has seen the person about it since. Not yet seen and in the last 7 days: emergency, same day (the visit is shortened as for a warning sign). Not yet seen and longer ago: prompt referral, within days. Already seen: no new referral, and the household emergency plan page opens first in Step 4. Referral reason: "Stroke signs that passed". These are draft rules for review by clinical staff in Ghana, and are listed in Settings.
+- **Counselling pages:** both household emergency plan pages have a new line: signs that go away after a few minutes are a warning, and the person goes to hospital the same day. The Hausa and Twi drafts do not yet have this line, so it shows in English until the Translator adds it.
+- **KPC survey:** three knowledge questions (C7 to C9): the signs of a stroke (not read out), what the family should do first, and what to do when the signs go away. Three new indicators: names at least two signs of a stroke; would take the person to hospital at once; knows that signs that pass still need care the same day.
 
 **New in build 0.44: pulse surveys, and an "i" beside the settings that need explaining.**
 
