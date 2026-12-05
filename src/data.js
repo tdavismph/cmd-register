@@ -188,7 +188,11 @@ function adrsInfo(p){const A=CFG.adrs,w=x=>imp()?(x/2.54).toFixed(1)+" inches":M
 function raisedOnce(p){const l=lastBP(p);return !p.htn.dx&&!p.htn.ruledOut&&elev(l);}
 const soonDue=p=>{const l=lastBP(p);return raisedOnce(p)&&elevDays(p)<2&&(l.s>=CFG.bp.soon[0]||l.di>=CFG.bp.soon[1])?addD(l.d,CFG.soonDays):null;};
 const atRisk=p=>alive(p)&&!isPatient(p)&&(raisedOnce(p)||screenPos(p)||(p.age>=35&&riskHigh(p)));
-const hhMonthly=h=>(IX.hhP[h.id]||[]).some(p=>alive(p)&&conVis(p)&&(inCare(p)||atRisk(p)));
+/* Build 0.48: every pregnant woman is followed each month, and for six weeks after the pregnancy ends, whatever her age and her last reading.
+   High blood pressure in pregnancy can appear within weeks and is a leading cause of death of mothers. p.pregD: when the pregnancy was first recorded; p.pregEnd: when a visit first recorded that it had ended. */
+const PREGPOST=42;
+const pregPost=p=>!p.preg&&!!p.pregEnd&&diff(TODAY,p.pregEnd)<=PREGPOST,pregTrack=p=>p.sex==="F"&&(!!p.preg||pregPost(p));
+const hhMonthly=h=>(IX.hhP[h.id]||[]).some(p=>alive(p)&&conVis(p)&&(inCare(p)||atRisk(p)||pregTrack(p)));
 function htnLabel(p){if(p.htn.dx)return p.htn.rx?["On BP treatment","info"]:["BP diagnosed, not on treatment","bad"];
   if(p.htn.ruledOut&&!elev(lastBP(p)))return["BP normal at clinic","good"];
   if(!p.bp.length)return p.age>=35?["BP not checked","warn"]:null;

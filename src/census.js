@@ -36,7 +36,7 @@ const czAdult=()=>({name:"",sex:null,age:"",here:null});
 const czAns=a=>Object.assign(a,{cz:null,czwhy:[],cztxt:"",dxH:null,rxH:null,dxD:null,rxD:null,st:null,mi:null,preg:null,fam:null,prev:null,r:[["",""],["",""],["",""]],nobp:false,warn:[],ht:"",waist:""});
 function czStart(h){const F={cz:1,step:"arrive",hist:[],hid:h?h.id:null,gps:h?h.cen.gps:null,gpsMsg:"",lm:h?h.cen.lm||"":"",out:null,cbTime:h?h.cen.cbTime||"":"",lang:h?h.cen.lang||"":"",head:"",ph:h?h.cen.ph||"":"",nhis:null,kids:"",ad:[czAdult()],i:0,sub:"hx",tried:false};UI.F=F;UI.mode="cz";}
 function czReturn(h){const F={cz:1,step:"person",hist:[],hid:h.id,revisit:true,ad:czPend(h).map(p=>czAns({pid:p.id,name:p.name,sex:p.sex,age:p.age,here:null})),i:0,sub:"here",tried:false};UI.F=F;UI.mode="cz";}
-const czFull=a=>+a.age>=CZ.full||a.dxH==="y"||a.dxD==="y";
+const czFull=a=>+a.age>=CZ.full||a.dxH==="y"||a.dxD==="y"||a.preg==="y";   // build 0.48: a pregnant woman is measured whatever her age
 const czQueue=F=>F.ad.map((a,i)=>i).filter(i=>F.revisit||F.ad[i].here==="y");
 function czGo(F,step,i,sub){F.hist.push([F.step,F.i,F.sub]);F.step=step;if(i!=null)F.i=i;if(sub)F.sub=sub;F.tried=false;}
 function czNextPerson(F){const q=czQueue(F),k=q.indexOf(F.i);if(k>=0&&k<q.length-1)czGo(F,"person",q[k+1],F.revisit?"here":"hx");else czGo(F,"end");}
@@ -53,7 +53,8 @@ function czMissing(F){const a=F.ad[F.i];
   if(F.step==="list")return (F.ad[0].name=F.head.trim(),!F.head.trim())||!F.nhis||F.kids===""||F.ad.some(x=>!x.name.trim()||!x.sex||!(+x.age>=18&&+x.age<=110)||!x.here);
   if(F.step==="person"&&F.sub==="here")return !a.here;
   if(F.step==="person"&&F.sub==="hx"){if(!a.cz)return true;if(a.cz==="n")return false;if(!a.dxH||!a.dxD||(a.dxH==="y"&&!a.rxH)||(a.dxD==="y"&&!a.rxD))return true;
-    return czFull(a)&&(!a.st||!a.mi||!a.fam||!a.prev||(a.sex==="F"&&+a.age<50&&!a.preg));}
+    if(a.sex==="F"&&+a.age<50&&!a.preg)return true;
+    return czFull(a)&&(!a.st||!a.mi||!a.fam||!a.prev);}
   if(F.step==="person"&&F.sub==="ms"){const d=czDec(a);return !a.nobp&&(!d||(d.hi&&!a.warn.length));}
   return false;}
 
@@ -93,7 +94,7 @@ function vCz(){const F=UI.F,a=F.ad[F.i],miss=k=>F.tried&&k,q8=czQueue(F),pos=q8.
         q("Has a health worker ever told you that you have diabetes, or sugar disease?",cseg(P+"dxD",YN,a.dxD),miss(!a.dxD))+(a.dxD==="y"?q("Are you taking medicine for it now?",cseg(P+"rxD",YN,a.rxD),miss(!a.rxD)):"")+
         (full?q("Has a health worker ever told you that you had a stroke?",cseg(P+"st",YN,a.st),miss(!a.st))+q("Has a health worker ever told you that you had a heart attack?",cseg(P+"mi",YN,a.mi),miss(!a.mi))+
           q("Does a parent, brother or sister have diabetes?",cseg(P+"fam",YN,a.fam),miss(!a.fam))+q("Has a health worker ever said that your sugar was high?",cseg(P+"prev",YN,a.prev),miss(!a.prev))+
-          (a.sex==="F"&&+a.age<50?q("Are you pregnant?",cseg(P+"preg",YN,a.preg),miss(!a.preg)):""):'<p class="small muted">This person is under 35. If both answers are No, there is nothing more to ask.</p>')+
+          (a.sex==="F"&&+a.age<50?q("Are you pregnant?",cseg(P+"preg",YN,a.preg),miss(!a.preg)):""):(a.sex==="F"&&+a.age<50?q("Are you pregnant?",cseg(P+"preg",YN,a.preg),miss(!a.preg),"Every woman under 50 is asked. A pregnant woman has her blood pressure taken today and is visited every month."):"")+'<p class="small muted">This person is under 35. If the answers are No, there is nothing more to ask.</p>')+
         (F.tried&&czMissing(F)?'<div class="note bad">Please complete the items marked with *.</div>':"")+'<div class="row"><button class="pri tap" data-act="cznext">Next</button></div></div>';}
     else if(F.sub==="ms"){const P="ad."+F.i+".",d=czDec(a),v=a.nobp?{}:avgBP({r:a.r});
       o+=who+'<div class="card"><h3>Blood pressure</h3>'+todo("First ask: no coffee, tea, cola, kola nut or tobacco in the last 30 minutes, and the bladder emptied. The person has been sitting for 5 minutes, back against the chair, feet flat on the floor, legs not crossed, and is not talking. Put the cuff on the bare upper arm, level with the heart. Take two readings, one minute apart. Type the numbers exactly as the machine shows them.")+
@@ -128,7 +129,7 @@ function czPerson(h,a,F){let p=a.pid?IX.p[a.pid]:null;const seen=a.here==="y";
   if(a.dxD==="y")p.dm=Object.assign({dx:true,src:"self",base:true},a.rxD==="y"?{rx:true,rxStart:TODAY,rxPre:true}:{});
   if(!czFull(a))return;
   if(a.st){const st=a.st==="y",mi=a.mi==="y";p.cvd={st,mi,d:st||mi?TODAY:null,by:UI.who};}
-  if(a.fam){p.fam=a.fam==="y";p.riskD=TODAY;}if(a.prev)p.prevSugar=a.prev==="y";if(a.preg)p.preg=a.preg==="y";
+  if(a.fam){p.fam=a.fam==="y";p.riskD=TODAY;}if(a.prev)p.prevSugar=a.prev==="y";if(a.preg){p.preg=a.preg==="y";if(p.preg)p.pregD=TODAY;}
   const ht=imp()?(+a.htFt?inCm(+a.htFt*12+(+a.htIn||0)):0):+a.ht,wa=imp()?(+a.waistIn?inCm(+a.waistIn):0):+a.waist;
   if(ht>=100&&ht<=230)p.ht=ht;if(wa>=40&&wa<=200)p.waist=wa;
   const d=czDec(a);if(d){p.bp.push({d:TODAY,s:d.s,di:d.di,by:UI.who,src:"census",raw:a.r.filter(x=>+x[0]&&+x[1]).map(x=>[+x[0],+x[1]])});
