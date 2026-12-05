@@ -10,7 +10,7 @@
 const KPCDEF={base:false,size:5000,n:300,share:.55,rounds:["","","",""],drawn:{}};
 const KPC=()=>{const K=Object.assign({},KPCDEF,(CFG.kpc)||{});K.rounds=(K.rounds||[]).concat(["","","",""]).slice(0,4);K.drawn=K.drawn||{};return K;};
 const KAGE=[35,79];
-const kElig=p=>alive(p)&&p.age>=KAGE[0]&&p.age<=KAGE[1];
+const kElig=p=>alive(p)&&conContact(p)&&p.age>=KAGE[0]&&p.age<=KAGE[1];   // build 0.47: a person who chose "Census only" or "No" at the census is not drawn for an interview
 const kInt=()=>{const K=KPC();return Math.max(1,Math.floor(K.size*K.share/Math.max(1,K.n)));};
 const kHash=s=>{let h=7;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h;};
 const KRL=r=>r==="base"?"Baseline":"Round "+r.slice(1);

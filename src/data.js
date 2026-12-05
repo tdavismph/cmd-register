@@ -82,7 +82,7 @@ const cgmOf=t=>CGM().filter(g=>g.ln===t).sort((a,b)=>a.d<b.d?1:-1);
 function cgAtt(l){const M=CGM().filter(g=>g.ln===l.lnt&&(!l.since||g.d>=l.since));return[M.filter(g=>g.who.includes(l.id)).length,M.length];}
 /* Neighbor Group meetings: did this person come? Only meetings whose record lists names count. */
 function ngAtt(p){const h=IX.hh[p.hh],M=GM().filter(g=>g.ln===h.ln&&g.who&&(!p.reg||g.d>=p.reg));return[M.filter(g=>g.who.includes(p.name)).length,M.length];}
-function missedLesson(p){if(!(inCare(p)||atRisk(p)))return null;const h=IX.hh[p.hh],g=GM().find(g=>g.ln===h.ln&&g.m===CUR);return g&&g.who&&!g.who.includes(p.name)?g:null;}                       // group meetings held (a record with plan:true is a Trainer's choice of lesson, not a meeting)
+function missedLesson(p){if(!(inCare(p)||atRisk(p))||!conGrp(p))return null;const h=IX.hh[p.hh],g=GM().find(g=>g.ln===h.ln&&g.m===CUR);return g&&g.who&&!g.who.includes(p.name)?g:null;}                       // group meetings held (a record with plan:true is a Trainer's choice of lesson, not a meeting)
 const lessonDefault=()=>((mIdx(TODAY)%12)+12)%12;
 function lessonNow(lnId){const g=S.gm.filter(g=>g.plan&&g.ln===lnId&&g.m===CUR).pop();return g&&LESSONS[g.lesson]?g.lesson:lessonDefault();}
 
@@ -188,7 +188,7 @@ function adrsInfo(p){const A=CFG.adrs,w=x=>imp()?(x/2.54).toFixed(1)+" inches":M
 function raisedOnce(p){const l=lastBP(p);return !p.htn.dx&&!p.htn.ruledOut&&elev(l);}
 const soonDue=p=>{const l=lastBP(p);return raisedOnce(p)&&elevDays(p)<2&&(l.s>=CFG.bp.soon[0]||l.di>=CFG.bp.soon[1])?addD(l.d,CFG.soonDays):null;};
 const atRisk=p=>alive(p)&&!isPatient(p)&&(raisedOnce(p)||screenPos(p)||(p.age>=35&&riskHigh(p)));
-const hhMonthly=h=>(IX.hhP[h.id]||[]).some(p=>alive(p)&&(inCare(p)||atRisk(p)));
+const hhMonthly=h=>(IX.hhP[h.id]||[]).some(p=>alive(p)&&conVis(p)&&(inCare(p)||atRisk(p)));
 function htnLabel(p){if(p.htn.dx)return p.htn.rx?["On BP treatment","info"]:["BP diagnosed, not on treatment","bad"];
   if(p.htn.ruledOut&&!elev(lastBP(p)))return["BP normal at clinic","good"];
   if(!p.bp.length)return p.age>=35?["BP not checked","warn"]:null;
@@ -375,5 +375,6 @@ function build(){
   {const A=rng(1130);for(const g of GM())if(!g.who){const co=(IX.lnH[g.ln]||[]).filter(hhMonthly).flatMap(h=>IX.hhP[h.id].filter(p=>alive(p)&&(inCare(p)||atRisk(p)))).map(p=>({n:p.name,k:A()})).sort((x,y)=>x.k-y.k);g.who=co.slice(0,Math.min(g.att,co.length)).map(x=>x.n);g.att=g.who.length;if(g.m===CUR)g.cohort=co.length;}
    for(const t of S.w.filter(w=>w.role==="lnt")){const L=S.w.filter(w=>w.role==="ln"&&w.lnt===t.id);for(let m=0;m<=CUR;m++)for(const day of[4,18]){const d=addD(mStart(m),day);if(d>TODAY||!L.length)continue;
      S.gm.push({id:"cg_"+t.id+"_"+m+"_"+day,kind:"cg",ln:t.id,m,d,who:L.filter(()=>A()<.88).map(l=>l.id),of:L.length,refs:A()<.9?"y":"n",by:t.id});}}}
+  index();conExample();
   if(!GM().some(g=>g.ln==="l20"&&g.m===CUR)){index();const n=IX.lnH.l20.flatMap(h=>IX.hhP[h.id]).filter(p=>alive(p)&&(inCare(p)||atRisk(p))).length;S.gm.push({id:uid("g"),ln:"l20",m:CUR,d:addD(mStart(CUR),6),lesson:CUR,att:Math.max(2,n-2),cohort:n});}
 }

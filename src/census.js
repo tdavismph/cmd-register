@@ -33,7 +33,7 @@ function czLocate(o){if(!navigator.geolocation){o.gpsMsg="This tablet cannot giv
 
 /* the form */
 const czAdult=()=>({name:"",sex:null,age:"",here:null});
-const czAns=a=>Object.assign(a,{dxH:null,rxH:null,dxD:null,rxD:null,st:null,mi:null,preg:null,fam:null,prev:null,r:[["",""],["",""],["",""]],nobp:false,warn:[],ht:"",waist:""});
+const czAns=a=>Object.assign(a,{cz:null,czwhy:[],cztxt:"",dxH:null,rxH:null,dxD:null,rxD:null,st:null,mi:null,preg:null,fam:null,prev:null,r:[["",""],["",""],["",""]],nobp:false,warn:[],ht:"",waist:""});
 function czStart(h){const F={cz:1,step:"arrive",hist:[],hid:h?h.id:null,gps:h?h.cen.gps:null,gpsMsg:"",lm:h?h.cen.lm||"":"",out:null,cbTime:h?h.cen.cbTime||"":"",lang:h?h.cen.lang||"":"",head:"",ph:h?h.cen.ph||"":"",nhis:null,kids:"",ad:[czAdult()],i:0,sub:"hx",tried:false};UI.F=F;UI.mode="cz";}
 function czReturn(h){const F={cz:1,step:"person",hist:[],hid:h.id,revisit:true,ad:czPend(h).map(p=>czAns({pid:p.id,name:p.name,sex:p.sex,age:p.age,here:null})),i:0,sub:"here",tried:false};UI.F=F;UI.mode="cz";}
 const czFull=a=>+a.age>=CZ.full||a.dxH==="y"||a.dxD==="y";
@@ -52,7 +52,7 @@ function czMissing(F){const a=F.ad[F.i];
   if(F.step==="arrive")return !F.out||(!F.gps&&!F.lm.trim())||(!!CZCB[F.out]&&!F.lm.trim())||(F.out==="lang"&&!(F.lang||"").trim());
   if(F.step==="list")return (F.ad[0].name=F.head.trim(),!F.head.trim())||!F.nhis||F.kids===""||F.ad.some(x=>!x.name.trim()||!x.sex||!(+x.age>=18&&+x.age<=110)||!x.here);
   if(F.step==="person"&&F.sub==="here")return !a.here;
-  if(F.step==="person"&&F.sub==="hx"){if(!a.dxH||!a.dxD||(a.dxH==="y"&&!a.rxH)||(a.dxD==="y"&&!a.rxD))return true;
+  if(F.step==="person"&&F.sub==="hx"){if(!a.cz)return true;if(a.cz==="n")return false;if(!a.dxH||!a.dxD||(a.dxH==="y"&&!a.rxH)||(a.dxD==="y"&&!a.rxD))return true;
     return czFull(a)&&(!a.st||!a.mi||!a.fam||!a.prev||(a.sex==="F"&&+a.age<50&&!a.preg));}
   if(F.step==="person"&&F.sub==="ms"){const d=czDec(a);return !a.nobp&&(!d||(d.hi&&!a.warn.length));}
   return false;}
@@ -84,7 +84,11 @@ function vCz(){const F=UI.F,a=F.ad[F.i],miss=k=>F.tried&&k,q8=czQueue(F),pos=q8.
   else if(F.step==="person"){const who='<h1 class="czname">'+esc(a.name)+'</h1><p class="muted">'+(a.sex==="F"?"Woman":"Man")+", "+esc(a.age)+" years. Person "+pos+" of "+q8.length+" to see in this household.</p>";
     if(F.sub==="here")o+=who+'<div class="card">'+q("Is this person home now?",cseg("ad."+F.i+".here",[["y","Yes"],["n","No"]],a.here),miss(!a.here),"This is the one call-back for this person. If the person is out again, the Leader Neighbor will see them later.")+'<div class="row"><button class="pri tap" data-act="cznext">Next</button></div></div>';
     else if(F.sub==="hx"){const P="ad."+F.i+".",full=czFull(a)||+a.age>=CZ.full;
-      o+=who+'<div class="card"><h3>Questions</h3>'+say("I will ask a few questions about your health. Answer only what a health worker has told you.")+
+      o+=who+'<div class="card"><h3>Ask this person</h3>'+say("We are working with a Salvation Army health project. May I ask you a few questions about your health"+(full?" and check your blood pressure":"")+"? Later, a neighbour trained by the project may visit to help people stay healthy. What you tell me is kept private, and you may say no to any part.")+
+        q("This person's answer",cseg(P+"cz",Object.entries(CONCZ),a.cz),miss(!a.cz),"Yes: questions and measurements now, and the project may contact the person later. Census only: questions and measurements now, and no contact afterwards. No: record nothing but the name.")+
+        (a.cz==="n"||a.cz==="c"?q("Reasons, if the person gives any",'<div class="seg multi neutral">'+Object.keys(CONWHY).map(k=>'<button data-cm="'+P+'czwhy" data-v="'+k+'" class="'+((a.czwhy||[]).includes(k)?"on":"")+'">'+esc(CONWHY[k])+"</button>").join("")+"</div>")+q("Other reason, in the person's words",ctxt(P+"cztxt",a.cztxt||"","Optional")):"")+
+        (a.cz==="n"?todo("Thank the person. Ask no health questions and take no measurement. Only the name stays on the list.")+'<div class="row"><button class="pri tap" data-act="cznext">Next</button></div></div>':"");
+      if(a.cz!=="n")o+=(a.cz?"":'<p class="small muted">Record the answer before the questions below.</p>')+'<h3>Questions</h3>'+say("I will ask a few questions about your health. Answer only what a health worker has told you.")+
         q("Has a health worker ever told you that you have high blood pressure?",cseg(P+"dxH",YN,a.dxH),miss(!a.dxH))+(a.dxH==="y"?q("Are you taking medicine for it now?",cseg(P+"rxH",YN,a.rxH),miss(!a.rxH)):"")+
         q("Has a health worker ever told you that you have diabetes, or sugar disease?",cseg(P+"dxD",YN,a.dxD),miss(!a.dxD))+(a.dxD==="y"?q("Are you taking medicine for it now?",cseg(P+"rxD",YN,a.rxD),miss(!a.rxD)):"")+
         (full?q("Has a health worker ever told you that you had a stroke?",cseg(P+"st",YN,a.st),miss(!a.st))+q("Has a health worker ever told you that you had a heart attack?",cseg(P+"mi",YN,a.mi),miss(!a.mi))+
@@ -116,6 +120,9 @@ function czPerson(h,a,F){let p=a.pid?IX.p[a.pid]:null;const seen=a.here==="y";
   if(!p){p={id:uid("p"),hh:h.id,name:a.name.trim(),sex:a.sex,age:+a.age,bp:[],glu:[],htn:{},dm:{},meds:[]};S.p.push(p);}
   if(!seen){p.cen=F.revisit?{st:"left",d:TODAY}:{st:+a.age>=CZ.full?"absent":"listed",d:TODAY};return;}
   p.cen={st:"seen",d:TODAY};
+  // build 0.47: each adult's own answer. "No" keeps the name only; "Census only" keeps today's answers and measurements and rules out later contact
+  if(a.cz&&!(p.con||[]).some(e=>e.k==="cz"&&e.d===TODAY))conSet(p,Object.assign({k:"cz",a:a.cz},a.cz==="y"?{}:{why:(a.czwhy||[]).filter(x=>x!=="__none"),txt:(a.cztxt||"").trim()}));
+  if(a.cz==="n"){p.cen={st:"declined",d:TODAY};return;}
   // rxPre: already on treatment at the census; the start date is not known, so the census date stands in for it
   if(a.dxH==="y")p.htn=Object.assign({dx:true,src:"self",base:true},a.rxH==="y"?{rx:true,rxStart:TODAY,rxPre:true}:{});
   if(a.dxD==="y")p.dm=Object.assign({dx:true,src:"self",base:true},a.rxD==="y"?{rx:true,rxStart:TODAY,rxPre:true}:{});
@@ -241,7 +248,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
     else if(F.step==="list"){F.ad[0].name=F.head.trim();F.ad.forEach(a=>{if(a.dxH===undefined)czAns(a);});const q8=czQueue(F);if(q8.length)czGo(F,"person",q8[0],"hx");else czGo(F,"end");}
     else if(F.step==="person"){const a=F.ad[F.i];
       if(F.sub==="here"){if(a.here==="y")czGo(F,"person",F.i,"hx");else czNextPerson(F);}
-      else if(F.sub==="hx"){if(czFull(a))czGo(F,"person",F.i,"ms");else czNextPerson(F);}
+      else if(F.sub==="hx"){if(a.cz==="n")czNextPerson(F);else if(czFull(a))czGo(F,"person",F.i,"ms");else czNextPerson(F);}
       else if(F.sub==="ms")czGo(F,"person",F.i,"res");
       else czNextPerson(F);}
     return render();}});
