@@ -551,7 +551,7 @@ function build(){
   {const A=rng(1130);for(const g of GM())if(!g.who){const co=(IX.lnH[g.ln]||[]).filter(hhMonthly).flatMap(h=>IX.hhP[h.id].filter(p=>alive(p)&&(inCare(p)||atRisk(p)))).map(p=>({n:p.name,k:A()})).sort((x,y)=>x.k-y.k);g.who=co.slice(0,Math.min(g.att,co.length)).map(x=>x.n);g.att=g.who.length;if(g.m===CUR)g.cohort=co.length;}
    for(const t of S.w.filter(w=>w.role==="lnt")){const L=S.w.filter(w=>w.role==="ln"&&w.lnt===t.id);for(let m=0;m<=CUR;m++)for(const day of[4,18]){const d=addD(mStart(m),day);if(d>TODAY||!L.length)continue;
      S.gm.push({id:"cg_"+t.id+"_"+m+"_"+day,kind:"cg",ln:t.id,m,d,who:L.filter(()=>A()<.88).map(l=>l.id),of:L.length,refs:A()<.9?"y":"n",by:t.id});}}}
-  index();conExample();
+  index();conExample();locExample();
   if(!GM().some(g=>g.ln==="l20"&&g.m===CUR)){index();const n=IX.lnH.l20.flatMap(h=>IX.hhP[h.id]).filter(p=>alive(p)&&(inCare(p)||atRisk(p))).length;S.gm.push({id:uid("g"),ln:"l20",m:CUR,d:addD(mStart(CUR),6),lesson:CUR,att:Math.max(2,n-2),cohort:n});}
 }
 /* Languages for the counselling pages only. The built-in word lists (TRX) are inside the app, so they work with no connection.
@@ -938,7 +938,7 @@ function dynHtml(st){const F=UI.F;let b="";
   if(st.askWill)b+=q("Is the person willing to go to the facility now?",seg("will",YN,F.will),F.tried&&!F.will);
   return b;}
 function commitHtml(st){const F=UI.F,opts=[...new Set(st.pages.flatMap(k=>PAGES[k][4]))];return multi("commit",opts,F.commit,true,null,pT);}
-function vVisit(){if(UI.F.cvAsk)return conVisitCard(UI.F,IX.p[UI.F.pid]);const F=UI.F,st=visitState(),p=st.p,prom=F.kind==="prom",miss=k=>F.tried&&k;
+function vVisit(){if(UI.F.cvAsk)return conVisitCard(UI.F,IX.p[UI.F.pid]);const F=UI.F,st=visitState(),p=st.p,prom=F.kind==="prom",miss=k=>F.tried&&k;locStart(F);
   let o='<button class="link" data-act="cancel">‹ Cancel</button><h1>'+(prom?"Blood pressure check: ":"Home visit: ")+esc(p.name)+"</h1><p class='muted'>"+(p.sex==="F"?"Woman":"Man")+", "+p.age+" years. "+(prom?"":"Ask who may stay in the room before you speak about readings or medicines.")+"</p>";
   o+='<div class="card"><h3>Step 1. Greet and ask</h3>'+q((S.v.some(v=>v.p===p.id)?"Right now, or at any time since I last visited":"Right now, or at any time in the past month")+", have you had any of these?",multi("warn",WARN,F.warn,false,"None of these"),miss(!F.warn.length),"Ask about each sign in turn.")+tiaHtml(F,p,miss)+(F.askPreg?q("Is she pregnant?",seg("preg",YN,F.preg),miss(!F.preg),p.preg?"Recorded as pregnant at an earlier visit.":""):"")+
     (F.preg==="y"||(F.preg==null&&p.preg)||pregPost(p)?'<div class="do">'+(pregPost(p)&&F.preg!=="y"?"Her pregnancy ended within the last six weeks. High blood pressure can still appear in these weeks. ":"She is pregnant. ")+"Also ask about swelling of the face or hands, pain high in the belly, and fits. With any of these, or with a raised reading, she goes to the health facility today. Ask whether she is attending antenatal care, and encourage her to keep every appointment. <span class='small muted'>Draft for clinical review.</span></div>":"")+(prom?"":modStep1(F,p,miss))+"</div>";
@@ -969,10 +969,11 @@ function vVisit(){if(UI.F.cvAsk)return conVisitCard(UI.F,IX.p[UI.F.pid]);const F
     o+=modPrivate(F,p,miss);
     o+='<div class="card"><h3>Step 4. Ask, listen and share the messages that fit</h3>'+(missedLesson(p)?'<div class="note warn">'+esc(p.name)+" missed this month's group lesson, "+esc(LESSONS[missedLesson(p).lesson][0].replace(/[?.]$/,""))+". Go through its main points with the page below, and invite "+(p.sex==="F"?"her":"him")+" to the next meeting.</div>":"")+'<p class="small muted">'+(st.monthly?"A page opened by today's findings comes first. With no finding, the page follows up this month's group lesson: "+esc(LESSONS[lessonNow(IX.hh[p.hh].ln)][0])+".":"Screening visit: one prevention topic this household has not yet heard.")+'</p></div>'+plangBar()+'<div id="pages">'+st.pages.map(pageHtml).join("")+"</div>";
     o+='<div class="card"><h3>Step 5. Agree on one or two small actions</h3><p class="small muted">Ask what would make the action hard, and help to solve it.</p><div id="commit">'+commitHtml(st)+'</div><input data-t="who" value="'+esc(F.who)+'" placeholder="A family member who also commits, and to what (optional)"></div></div>';}
-  o+='<div class="card"><h3>'+(prom?"Record":"Step 6. Record, refer and plan")+"</h3>"+(F.tried?'<div class="note bad">Please complete the items marked with *.</div>':"")+'<div class="row"><button class="pri tap" data-act="save">Save the visit</button></div></div>';
+  o+='<div class="card"><h3>'+(prom?"Record":"Step 6. Record, refer and plan")+"</h3>"+(F.tried?'<div class="note bad">Please complete the items marked with *.</div>':"")+locCard(F)+'<div class="row"><button class="pri tap" data-act="save">Save the visit</button></div></div>';
   return o;}
 function saveVisit(){const F=UI.F,st=visitState(),p=st.p,h=IX.hh[p.hh],prom=F.kind==="prom";
   if(!F.warn.length||(wSigns(F).length&&(!F.now||(F.now==="n"&&(!F.tiaW||!F.tiaS))))||!F.dxH||!F.dxD||(F.askPreg&&!F.preg)||(!F.nobp&&st.a.s==null)||(!prom&&hxMiss(F,p))||(!prom&&!st.em&&st.care&&(!F.med||(F.med==="n"&&(!F.why.length||(F.why.includes(WHY.other[0])&&!F.whyTxt.trim())||(allMeds(p).length&&!F.missed.length)))))||(!prom&&(st.em?tbAsk(p)&&!F.tbs.length:modMiss(F,p)))||(st.orf.length&&!st.em&&!fuOk(F))||(st.askWill&&!F.will)||(!st.em&&pzFor(F,st,p)&&!F.pz)){F.tried=true;return render();}
+  if(!st.em&&locAsk(F,h)){UI.keep=true;return render();}   // far from the household's house: the worker says where she is (src/loc.js); never in an emergency
   if(F.dxH==="y"&&!p.htn.dx)p.htn={dx:true,src:"self",dxDate:TODAY};if(F.dxD==="y"&&!p.dm.dx)p.dm={dx:true,src:"self",dxDate:TODAY};
   if(F.askPreg){const was=!!p.preg;p.preg=F.preg==="y";if(p.preg&&!was){p.pregD=TODAY;delete p.pregEnd;}if(was&&!p.preg)p.pregEnd=TODAY;}
   if(!prom&&(hxAsk(F,p,"st")||hxAsk(F,p,"mi"))){const was=isSurv(p),c={st:hxVal(F,p,"st"),mi:hxVal(F,p,"mi")};c.d=(c.st||c.mi)?(was&&p.cvd.d)||TODAY:null;c.by=UI.who;p.cvd=c;}
@@ -989,7 +990,7 @@ function saveVisit(){const F=UI.F,st=visitState(),p=st.p,h=IX.hh[p.hh],prom=F.ki
     if(F.salt||F.drinks||F.act!==""||F.tob){(p.hab=p.hab||[]).push({d:TODAY,salt:F.salt==="y",drinks:+F.drinks||0,act:clamp(+F.act||0,0,7),tob:F.tob==="y"});p.inactive=(+F.act||0)<3;}
     if(F.fam){p.fam=F.fam==="y";p.riskD=TODAY;}if(F.prev)p.prevSugar=F.prev==="y";if(imp()){if(+F.waistIn)p.waist=inCm(+F.waistIn);if(+F.wtLb)p.wt=lbKg(+F.wtLb);}else{if(+F.waist)p.waist=+F.waist;if(+F.wt)p.wt=+F.wt;}
     h.last=TODAY;if(!st.monthly&&st.pages.length&&!h.topics.includes(st.pages[0]))h.topics.push(st.pages[0]);}
-  S.v.push(v);let note=[p.name+": visit saved."+(dec?" "+dec.t:""),dec&&dec.urg===1?"bad":dec&&dec.refer?"warn":""];
+  locStamp(v,F,h);S.v.push(v);let note=[p.name+": visit saved."+(dec?" "+dec.t:""),dec&&dec.urg===1?"bad":dec&&dec.refer?"warn":""];
   // A routine referral is not added while another referral is open. An emergency or prompt referral is always added,
   // whatever happened to an earlier one (unless one at least as urgent was already made today).
   const mk=(code,urg)=>{if(openRef(p).some(r=>urg>=3||(r.urg<=urg&&r.d===TODAY)))return;S.ref.push({id:uid("r"),p:p.id,d:TODAY,by:UI.who,code,urg});};
@@ -1228,7 +1229,7 @@ function vReports(){const ids=scope(),c=calc(ids),T=CFG.targets,r1=x=>x==null?""
   o+='<h2 class="rep">6. Habits and risk</h2><div class="card">'+tbl(["Adults 35+ asked at two or more visits ("+c.hb+")","#First answer","#Latest answer","#Target"],[hr("No salt added at the table yesterday",H.salt),hr("At most one sweet drink yesterday",H.drinks),hr("Active for 30 minutes on five or more days of the last seven",H.act,T.active),hr("Does not use tobacco",H.tob)])+"<p class='small'>Raised waist measurement: "+c.waist[0]+" of "+c.waist[1]+" adults measured ("+pct(c.waist[0],c.waist[1])+"%).</p><p class='small muted'>These are answers given to the Leader Neighbor, who also does the counselling, so they may overstate change. The baseline and endline surveys are the measure of behaviour.</p></div>";
   const dc={};for(const p of c.deaths)dc[p.death.cause]=(dc[p.death.cause]||0)+1;const et={};for(const e of c.ev)et[e.type]=(et[e.type]||0)+1;
   o+='<h2 class="rep">7. Events and deaths</h2><div class="card">'+tbl(["Event since the start of home visits","#Number"],EVENTS.map(t=>"<tr><td>"+t+"</td><td class='n'>"+(et[t]||0)+"</td></tr>"))+tbl(["Deaths among adults 35+ since the census, by reported cause","#Number"],Object.entries(dc).sort((a,b)=>b[1]-a[1]).map(([k,n])=>"<tr><td>"+esc(k)+"</td><td class='n'>"+n+"</td></tr>").concat(["<tr><td><b>All deaths</b> ("+c.deathsDx+" in people diagnosed with hypertension or diabetes)</td><td class='n'><b>"+c.deaths.length+"</b></td></tr>"]))+"<p class='small muted'>At this population size the number of deaths is too small to show an effect of the project. Deaths are recorded to close each person's record and to prepare for a larger programme.</p></div>";
-  o+=conRep(ids);
+  o+=conRep(ids);o+=locRep(ids);
   if(me().role!=="ln"){const rows=[...ids].map(i=>lnRow(IX.w[i]));const tot=(k)=>rows.reduce((a,r)=>a+r[k],0);
     o+='<h2 class="rep">8. Work done</h2><div class="card"><div class="tblwrap"><table>'+barHead+bar("Monthly home visits done this month",tot("done"),tot("mo"),0,"Households with a patient or a person at risk")+bar("Screening households visited in the last four months",tot("up"),tot("sc"),0)+bar("Group lessons held this month",rows.filter(r=>r.gmNow).length,rows.length,0)+bar("Patients' attendance at Neighbor Group lessons, all months",c.gm.reduce((a,g)=>a+g.att,0),c.gm.reduce((a,g)=>a+g.cohort,0),0)+bar("Care Group meetings held this month (two expected for each Care Group)",c.cgNow,c.cgExp,0)+bar("Leader Neighbors' attendance at Care Group meetings, all months",c.cg.reduce((a,g)=>a+g.who.length,0),c.cg.reduce((a,g)=>a+g.of,0),0)+"</table></div><p class='small'>"+c.visits+" home visit records in all.</p></div>"+qReport(ids);}
   else{const mine=["home","group"].map(k=>qLast(me().id,k)).filter(Boolean);o+='<h2 class="rep">My QIVC scores</h2>'+(mine.length?mine.map(x=>qDetail(x,"ln")).join(""):'<div class="card"><p class="muted">Your Trainer has not yet observed a home visit or a group lesson.</p></div>');}
@@ -1261,7 +1262,7 @@ function vSettings(){const M=CFG.model,row=(l,v)=>"<tr><td>"+l+"</td><td class='
   return "<h1>Settings</h1>"+modSettings()+unitSettings()+kpcSettings()+pzSettings()+"<div class='card'><h3>Rules built into the visit (demonstration narrative, section 4.4)</h3>"+tbl(["Rule","#Value"],[row("Raised blood pressure","140/90 or more"),row("Refer promptly, with no warning sign","180/110 or more"),row("Pregnant: refer now","140/90 or more, one reading"),row("Pregnant: emergency","160/110 or more"),row("Never diagnosed: refer","raised on two days"),row("Never diagnosed, first reading "+CFG.bp.soon.join("/")+" or more","re-check within "+CFG.soonDays+" days"),row("Medicine not taken, and the only reason is that the facility or pharmacy had none","no referral for that; the Promoter checks the stock"),row("Medicine not taken because there are too many, or the person is unsure when to take each","routine referral for a review of medicines"),row("Already diagnosed: refer back","raised once, or off the medicine"),row("Any warning sign","emergency, same day"),row("Warning sign that has passed, not yet seen by a health worker (draft)","stroke signs: in the last 7 days emergency, longer ago prompt referral; chest pain or breathlessness: in the last 7 days prompt, longer ago routine; severe headache: in the last 7 days routine if the reading is 140/90 or more"),row("Stroke or heart attack survivor","monthly visits; medicine question at every visit; emergency plan page at the first visit and every third visit after"),row("Survivor not taking the medicine every day, or with no medicine on the clinic's record","routine referral for a review of medicines"),row("Fingerstick blood sugar: emergency, same day",CFG.glu.emerg+" or more; "+CFG.glu.sick+" or more with a danger sign; below "+CFG.glu.vlow.toFixed(1)+"; below "+CFG.glu.low+" with a danger sign (mmol/L)"),row("Fingerstick blood sugar: low, give sugar and refer within days","below "+CFG.glu.low+" mmol/L"),row("No new routine referral after a facility visit","for "+CFG.noRefer+" days"),row("No new routine referral after a referral is closed as declined, unless the person is now willing","for "+CFG.declineWait+" days"),row("Re-check after a normal reading, and screening visits","every "+CFG.recheck+" days"),row("Fingerstick sugar raised (random / fasting)",CFG.glu.rand+" / "+CFG.glu.fast.toFixed(1)+" mmol/L"),row("African Diabetes Risk Score that counts as raised","above "+CFG.adrs.cut),row("Raised waist (men / women)",CFG.waist.M+" / "+CFG.waist.F+" cm")])+"<p class='small muted'>The blood pressure rules follow the narrative, which cites the WHO HEARTS and PEN protocols and the Ghana Standard Treatment Guidelines. The sugar values are the WHO diagnostic values. The risk score and waist values are drafts. The "+CFG.noRefer+"-day limit on routine referrals is a project decision (20 November 2026); emergencies, readings of 180/110 or more, pregnancy, foot sores and raised sugar screens are always referred. All need review by clinical staff in Ghana before field use.</p></div>"+
   "<div class='card'><h3>Assumptions for the modelled events averted "+inf("Modelled events averted","The Reports page gives an estimate of how many strokes, heart attacks and deaths the fall in blood pressure may have prevented. It is a calculation, not a count of real events.","The calculation starts from these two rates: how many such events and deaths would be expected each year among 100 people with hypertension if nothing were done. A higher rate gives a higher estimate.","Change them only when the project has agreed a source for Ghana.")+"</h3><div class='row'><label>Major cardiovascular events per 100 people with hypertension per year "+num("m.cvdRate",M.cvdRate,"",90)+"</label></div><div class='row'><label>Deaths per 100 people with hypertension per year "+num("m.deathRate",M.deathRate,"",90)+"</label></div><p class='small muted'>These are planning figures, not Ghanaian data. Replace them when a local source is agreed.</p></div>"+
   "<div class='card'><h3>Diabetes-risk flag</h3><div class='row'><label>African Diabetes Risk Score counted as raised when above "+num("a.cut",CFG.adrs.cut,"",90)+"</label>"+adrsInfo()+"</div><p class='small muted'>The score uses age, waist and hypertension (Mayige 2014; derived in Tanzania, Senegal and Guinea). An adult aged 35 or older with a raised score moves to monthly visits. The published cut-off for South Africa is 1.46. The project uses 3.5, so that each Leader Neighbor's monthly cohort stays near 12 people; neither value has been checked in Ghana. A higher cut-off flags fewer people. Every adult aged 35 or older has the fingerstick test whatever the score.</p></div>"+
-  (live()?startCard()+liveCard():"<div class='card'><h3>Data</h3><p class='small muted'>Build 0.48, example mode. All people and results are fictitious. Records entered here stay on this device until the page is closed, and nothing is sent to a server.</p></div>");}
+  (live()?startCard()+liveCard():"<div class='card'><h3>Data</h3><p class='small muted'>Build 0.49, example mode. All people and results are fictitious. Records entered here stay on this device until the page is closed, and nothing is sent to a server.</p></div>");}
 
 /* ---------- frame ---------- */
 function render(){const w=me(),y=window.scrollY;const tabs=TABS[w.role].filter(t=>t[0]!=="account"||live());if(!tabs.some(t=>t[0]===UI.tab))UI.tab=tabs[0][0];
@@ -3133,6 +3134,110 @@ function conCohort(hs){return hs.flatMap(h=>(IX.hhP[h.id]||[]).filter(p=>alive(p
    consent lines. The record is given its empty lists so that every screen can read it, and this tablet drops what it held about the person, except an open urgent referral. */
 function conStub(b){b.bp=[];b.glu=[];b.meds=[];b.htn={};b.dm={};b.age=b.age||0;b.sex=b.sex||"";
   for(const ty of ["v","ev","hv","ref"])for(let i=S[ty].length-1;i>=0;i--){const r=S[ty][i],k=rk(ty,r.id);if(r.p!==b.id||L.dirty[k])continue;if(ty==="ref"&&refOpen(r)&&r.urg<3)continue;SNAP.delete(k);delete L.meta[k];S[ty].splice(i,1);}}
+/* ---------- where visits are recorded (build 0.49) ----------
+   A Leader Neighbor, Trainer or Promoter could enter visits without going to the household. To make that harder to do and easier to find:
+   - while a visit form is open the tablet reads its location; the best reading is kept on the visit when it is saved (v.gps: lat, lon, acc);
+   - the visit also keeps v.gl: d (metres from the household's census location), t0 and t1 (form opened, visit saved), n (why there is no reading),
+     and, when the worker was asked, a (h = "I am at the home", e = met elsewhere, l = entering a visit made earlier), w (where), ld (the day of the visit),
+     note / notes (the worker's words), ab (attempts not saved after being asked: [household, day]);
+   - when Save is touched more than LOCX() metres from the household, beyond what the two readings' own accuracy could explain, the worker is asked;
+     a visit with a warning sign that needs emergency care is never held up by the question;
+   - Trainers, Promoters and the Administrator see counts by worker and a list of households for spot checks on the Reports page.
+   Nothing is recorded between visits.
+   Limits: a location can be faked on an Android device, and a worker standing at the house can still invent answers. This is one signal among several. */
+const LOCX=()=>+(CFG&&CFG.locX)||100,LOCPOOR=50,LOCFAST=60000;
+const locM=(a,b)=>{const p=bdM(a.lat,a.lon,b.lat,b.lon);return Math.hypot(p[0],p[1]);};
+const hhGps=h=>(h&&h.cen&&h.cen.gps&&!h.cen.gps.map&&h.cen.gps)||(h&&h.cen&&h.cen.gps)||null;
+const LOCWHERE={mkt:"Market or shop",fac:"Health facility",grp:"Neighbor Group or other meeting",wrk:"Place of work",oth:"Somewhere else"};
+const locRole=r=>r==="ln"||r==="lnt"||r==="prom";
+let LOCW=null;
+function locStop(){if(LOCW&&LOCW.id!=null&&navigator.geolocation){try{navigator.geolocation.clearWatch(LOCW.id);}catch(e){}}LOCW=null;}
+function locStart(F){const key=F.pid+"|"+(F.kind||"");if(LOCW&&LOCW.key===key)return;locStop();
+  const W=LOCW={key,t0:Date.now(),fix:null,err:"",id:null};if(!locRole(me().role))return;
+  if(!navigator.geolocation){W.err="none";return;}
+  try{W.id=navigator.geolocation.watchPosition(p=>{const g={lat:+p.coords.latitude.toFixed(6),lon:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy),t:Date.now()};
+      if(!W.fix||g.acc<=W.fix.acc||g.t-W.fix.t>60000)W.fix=g;},e=>{W.err=e&&e.code===1?"denied":"none";},{enableHighAccuracy:true,maximumAge:0,timeout:30000});}catch(e){W.err="none";}}
+const locFar=(g,h)=>!!(g&&h)&&g.acc<=LOCPOOR&&locM(g,h)>LOCX()+g.acc+(h.acc||0);
+const locAnsOk=F=>F.la==="h"||(F.la==="e"&&!!F.lw&&(F.lw!=="oth"||!!(F.lt||"").trim()))||(F.la==="l"&&!!F.ld&&F.ld<=TODAY&&!!(F.ly||"").trim());
+/* called by saveVisit before anything is changed: true when the worker must answer first */
+function locAsk(F,h){if(!locRole(me().role))return false;const g=LOCW&&LOCW.fix,hg=hhGps(h);if(!locFar(g,hg)){F.lq=null;return false;}
+  const had=!!F.lq;F.lq={d:Math.round(locM(g,hg))};if(locAnsOk(F))return false;F.ltry=had;return true;}
+const locAbKey=()=>"cmd_locab_"+(UI.who||"");
+const locAbGet=()=>{try{return JSON.parse(localStorage.getItem(locAbKey())||"[]");}catch(e){return [];}};
+function locAbAdd(hh){try{const a=locAbGet();a.push([hh,TODAY]);localStorage.setItem(locAbKey(),JSON.stringify(a.slice(-50)));}catch(e){}}
+/* called by saveVisit once the visit record exists */
+function locStamp(v,F,h){if(!locRole(me().role))return;const W=LOCW,g=W&&W.fix,hg=hhGps(h),o={t0:W?W.t0:null,t1:Date.now()};
+  if(g){v.gps={lat:g.lat,lon:g.lon,acc:g.acc};if(hg)o.d=Math.round(locM(g,hg));else o.n="nohh";}else o.n=(W&&W.err)||"none";
+  if(F.lq&&locAnsOk(F)){o.a=F.la;if(F.la==="e"){o.w=F.lw;if((F.lt||"").trim())o.note=F.lt.trim();}if(F.la==="l"){o.ld=F.ld;o.notes=(F.ly||"").trim();}}
+  const ab=locAbGet();if(ab.length){o.ab=ab;try{localStorage.removeItem(locAbKey());}catch(e){}}
+  v.gl=o;locStop();}
+/* the question, shown over the visit form */
+function locCard(F){const note='<p class="small muted">The tablet records where it is when a visit is saved.</p>';if(!F.lq)return note;
+  const b=(v,s)=>'<button data-act="loca" data-v="'+v+'" class="'+(F.la===v?"on":"")+'" style="display:block;width:100%;text-align:left;margin:6px 0">'+s+"</button>";
+  let h='<div style="position:fixed;inset:0;background:rgba(20,30,28,.55);z-index:60;overflow:auto;padding:16px"><div class="card" style="max-width:560px;margin:24px auto"><h2>Where are you?</h2><p>The tablet is about '+
+    (F.lq.d>=1000?(F.lq.d/1000).toFixed(1)+" km":Math.round(F.lq.d/10)*10+" m")+" from this household's house. Choose what is true. Your answer is kept with the visit, and a supervisor may check.</p>"+
+    b("h","I am at the home. The tablet's location is wrong.")+b("e","I met this person somewhere else.");
+  if(F.la==="e")h+='<div class="q" style="margin-left:14px"><label>Where?</label><div class="seg">'+Object.keys(LOCWHERE).map(k=>'<button data-act="locw" data-v="'+k+'" class="'+(F.lw===k?"on":"")+'">'+LOCWHERE[k]+"</button>").join("")+"</div>"+
+    (F.lw==="oth"?'<input type="text" data-loc="lt" value="'+esc(F.lt||"")+'" placeholder="Where?">':"")+"</div>";
+  h+=b("l","I am entering a visit that I made earlier.");
+  if(F.la==="l")h+='<div class="q" style="margin-left:14px"><label>Day of the visit</label><input type="date" data-loc="ld" max="'+TODAY+'" value="'+esc(F.ld||"")+'"><label style="margin-top:8px;display:block">Why was it not entered at the visit?</label><input type="text" data-loc="ly" value="'+esc(F.ly||"")+'"></div>';
+  if(F.ltry&&!locAnsOk(F))h+='<div class="note bad">Please choose an answer and complete it.</div>';
+  h+='<div class="row"><button class="pri" data-act="save">Save the visit</button><button data-act="locback">Go back, do not save</button></div><p class="small muted">If the person has a warning sign, record it on the form: an emergency visit saves without this question.</p><div class="row"><button data-act="locform">Return to the form</button></div></div></div>';
+  return note+h;}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||UI.mode!=="visit"||!UI.F)return;const A=b.dataset.act,F=UI.F;
+  if(A==="loca"){F.la=b.dataset.v;F.ltry=false;UI.keep=true;return render();}
+  if(A==="locw"){F.lw=b.dataset.v;UI.keep=true;return render();}
+  if(A==="locform"){F.lq=null;F.ltry=false;UI.keep=true;return render();}
+  if(A==="locback"){const p=IX.p[F.pid];if(p)locAbAdd(p.hh);locStop();const c=document.querySelector('[data-act="cancel"]');if(c)c.click();}});
+document.addEventListener("input",e=>{const el=e.target,k=el.dataset&&el.dataset.loc;if(k&&UI.F)UI.F[k]=el.value;});
+
+/* ----- report ----- */
+const locHas=v=>!!v.gl;
+function locCls(v){const g=v.gl,p=v.gps;if(g.a==="e")return "else";if(g.a==="l")return "late";if(g.a==="h")return "dis";
+  if(!p||g.d==null)return "no";if(p.acc>LOCPOOR)return "unc";const h=hhGps(IX.hh[v.hh]);return g.d>LOCX()+p.acc+((h&&h.acc)||0)?"far":"home";}
+function locSame(vs){const cell=new Map(),out=new Set();for(const v of vs){if(!v.gps)continue;const c=locCls(v);if(c!=="dis"&&c!=="far"&&c!=="late")continue;
+    const k=v.by+"|"+Math.round(v.gps.lat*3000)+"|"+Math.round(v.gps.lon*3000);(cell.get(k)||cell.set(k,[]).get(k)).push(v);}
+  for(const a of cell.values())if(new Set(a.map(v=>v.hh)).size>=3)a.forEach(v=>out.add(v.id));return out;}
+const locFast=v=>v.gl.t0&&v.gl.t1&&v.gl.t1-v.gl.t0<LOCFAST&&!v.gl.ld;
+const locNight=v=>{if(!v.gl.t1||v.gl.ld)return false;const hr=new Date(v.gl.t1).getHours();return hr>=22||hr<5;};
+function locRep(ids){const r=me().role;if(r!=="lnt"&&r!=="prom"&&r!=="admin")return "";const a=addD(TODAY,-90),X=LOCX();
+  const vs=S.v.filter(v=>locHas(v)&&v.d>=a&&ids.has((IX.hh[v.hh]||{}).ln));
+  let o='<h2 class="rep">Where visits were recorded</h2><div class="card"><p class="small muted">Last 90 days. Since build 0.49 the tablet records where it is when a visit is saved, and asks the worker when it is more than '+X+' m from the household\'s house (beyond what the accuracy of the two readings could explain). "Tablet far from the home" counts visits where the worker answered "I am at the home", and emergency visits, which are never held up by the question. A reading can be wrong, and a person is sometimes met elsewhere: use the list for spot checks with the household, not as proof.</p>';
+  if(!vs.length)return o+'<p class="small muted">No visit in this period has a location record yet.</p></div>';
+  const same=locSame(vs),by=new Map();for(const v of vs)(by.get(v.by)||by.set(v.by,[]).get(v.by)).push(v);
+  const ws=[...by.keys()].map(i=>IX.w[i]||{id:i,name:i,role:""}).sort((x,y)=>(x.role<y.role?1:x.role>y.role?-1:0)||(x.name<y.name?-1:1)),n=(m,c)=>m.filter(v=>locCls(v)===c).length,td=x=>"<td class='n'>"+x+"</td>";
+  const flagged=w=>by.get(w.id).some(v=>locCls(v)!=="home"||locFast(v)),shown=ws.length>30?ws.filter(flagged):ws;
+  o+=tbl(["Worker","#Visits with a location record","#At the home","#Met elsewhere","#Tablet far from the home","#Entered later","#No reading, or an uncertain one","#Not saved after the question","#Same place, 3 or more households","#Form open under 1 minute"],
+    shown.map(w=>{const m=by.get(w.id);return "<tr><td>"+esc((ROLE[w.role]||"")+" · "+w.name)+"</td>"+td(m.length)+td(n(m,"home"))+td(n(m,"else"))+td(n(m,"dis")+n(m,"far"))+td(n(m,"late"))+td(n(m,"no")+n(m,"unc"))+td(m.reduce((s,v)=>s+((v.gl.ab||[]).length),0))+td(m.filter(v=>same.has(v.id)).length)+td(m.filter(locFast).length)+"</tr>";}))+
+    (shown.length<ws.length?'<p class="small muted">'+ws.length+" workers. The table lists those with at least one visit that was not plainly at the home. Choose one Care Group to list every worker.</p>":"");
+  const W={mkt:"market or shop",fac:"health facility",grp:"Neighbor Group or other meeting",wrk:"place of work",oth:"somewhere else"},rows=[];
+  const row=(v,why)=>{const h=IX.hh[v.hh]||{},p=IX.p[v.p]||{},w=IX.w[v.by]||{};rows.push("<tr><td>"+v.d+"</td><td>"+esc(w.name||"")+"</td><td>"+esc((h.head||"")+(h.no?" · "+h.no:""))+"</td><td>"+esc(p.name||"")+"</td><td>"+esc(why)+"</td><td class='n'>"+(v.gl.d!=null?(v.gl.d>=1000?(v.gl.d/1000).toFixed(1)+" km":v.gl.d+" m"):"–")+"</td></tr>");};
+  const pri=v=>same.has(v.id)?0:locCls(v)==="dis"?1:locCls(v)==="far"?2:locCls(v)==="late"?3:locFast(v)||locNight(v)?4:5;
+  for(const v of vs.slice().sort((x,y)=>pri(x)-pri(y)||(x.d<y.d?1:-1))){const c=locCls(v),why=[];
+    if(same.has(v.id))why.push("Saved from the same place as visits to other households");
+    if(c==="dis")why.push("Said: at the home. The tablet was more than "+X+" m away");
+    if(c==="far")why.push("Emergency visit saved more than "+X+" m away (not asked)");
+    if(c==="late")why.push("Entered later; visit made on "+v.gl.ld+(v.gl.notes?": "+v.gl.notes:""));
+    if(c==="else")why.push("Met elsewhere: "+(W[v.gl.w]||"")+(v.gl.note?" ("+v.gl.note+")":""));
+    if(locFast(v))why.push("Form open for under 1 minute");if(locNight(v))why.push("Saved between 22:00 and 05:00");
+    (v.gl.ab||[]).forEach(x=>{const h=IX.hh[x[0]]||{};why.push("Before this visit, a visit to "+(h.head||"a household")+" was not saved after the question ("+x[1]+")");});
+    if(why.length&&rows.length<40)row(v,why.join(". "));}
+  for(const w of ws){const ok=by.get(w.id).filter(v=>locCls(v)==="home"&&!locFast(v)&&!same.has(v.id));if(!ok.length)continue;const r2=rng([...(w.id+TODAY.slice(0,7))].reduce((s,c)=>s*31+c.charCodeAt(0)|0,7));
+    const pick=new Set();for(let i=0;i<8&&pick.size<Math.min(ws.length>30?1:2,ok.length);i++)pick.add(ok[Math.floor(r2()*ok.length)]);if(rows.length<90)pick.forEach(v=>row(v,"Random check"));}
+  return o+"<h3>Households for a spot check</h3>"+tbl(["Recorded","Worker","Household","Person","Why it is listed","#Distance"],rows)+'<p class="small muted">Up to 40 listed visits, then visits recorded at the home that are chosen by a fixed rule each month, so that a check is not a sign of suspicion.</p></div>';}
+/* example data: most visits at the home; some met elsewhere or entered later; one Leader Neighbor with visits to several households saved from one place */
+function locExample(){const B=rng(4107),a=addD(TODAY,-120),wk=Object.keys(LOCWHERE),day=d=>new Date(d+"T00:00:00").getTime();let bad=null;
+  for(const v of S.v){if(v.d<a||v.gl)continue;const w=IX.w[v.by];if(!w||!locRole(w.role))continue;const h=hhGps(IX.hh[v.hh]);if(!h)continue;
+    const r=B(),t1=Math.round(day(v.d)+(8+B()*9)*3600000),o={t0:Math.round(t1-(6+B()*14)*60000),t1},off=m=>{const an=B()*6.283,k=m/111320;return {lat:+(h.lat+k*Math.cos(an)).toFixed(6),lon:+(h.lon+k*Math.sin(an)/Math.cos(h.lat*Math.PI/180)).toFixed(6),acc:5+Math.floor(B()*14)};};
+    if(w.role==="ln"&&!bad&&v.d>=addD(TODAY,-40))bad=v.by;
+    if(bad&&v.by===bad&&v.d>=addD(TODAY,-40)&&B()<.55){const h0=hhGps(S.hh.find(x=>x.ln===bad&&hhGps(x)));v.gps={lat:+(h0.lat+0.0062).toFixed(6),lon:+(h0.lon+0.0041).toFixed(6),acc:9};o.d=Math.round(locM(v.gps,h));if(o.d>LOCX()+9+(h.acc||0))o.a="h";o.t0=Math.round(t1-(25+B()*30)*1000);v.gl=o;continue;}
+    if(r<.88){v.gps=off(3+B()*40);o.d=Math.round(locM(v.gps,h));}
+    else if(r<.93){v.gps=off(300+B()*1500);o.d=Math.round(locM(v.gps,h));o.a="e";o.w=wk[Math.floor(B()*4)];}
+    else if(r<.95){v.gps=off(250+B()*600);o.d=Math.round(locM(v.gps,h));o.a="h";}
+    else if(r<.97){v.gps=off(400+B()*2500);o.d=Math.round(locM(v.gps,h));o.a="l";o.ld=addD(v.d,-(1+Math.floor(B()*3)));o.notes="The tablet had no charge";}
+    else if(r<.99){o.n=B()<.5?"none":"denied";}
+    else{v.gps=off(20+B()*60);v.gps.acc=60+Math.floor(B()*90);o.d=Math.round(locM(v.gps,h));}
+    v.gl=o;}}
 /* Pulse surveys (build 0.44): one question with two to four answers, written by the Administrator in Settings.
    During the dates chosen, the Leader Neighbor asks it of each person in care (high blood pressure, diabetes, or another
    condition the visit follows) at a home visit, once for each person, right after the warning signs and the blood pressure.
