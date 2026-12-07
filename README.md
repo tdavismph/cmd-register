@@ -4,7 +4,9 @@ A home visit register with built-in counselling pages for hypertension and diabe
 
 **New in build 0.49: where visits are recorded.** No SQL. While a Leader Neighbor, Trainer or Promoter has a visit form open the tablet reads its location, and the visit keeps the reading (`v.gps`), the distance from the household's census location and the times the form was opened and saved (`v.gl`). When Save is touched more than 100 m from the house (the accuracy of both readings is added first), the worker chooses: at the home, met elsewhere, entering a visit made earlier, or go back without saving. An emergency visit is never held up. The Reports page (Trainer, Promoter, Administrator) counts visits by worker for the last 90 days and lists households for spot checks, including visits to three or more households saved from one place and forms open for under a minute. Code in `src/loc.js`. Limits: a location can be faked on an Android device, and a worker at the house can still invent answers.
 
-Build 0.49. The app opens on a welcome screen with two choices:
+**New in build 0.50.** No SQL. With the example data the Register no longer reads the tablet's real location (no permission is asked, and a learner far from the example households is not questioned at every visit); the training lesson on this subject sets `window.LOCSIM` to stand in for a reading far from the house. On the Reports page, "Where visits were recorded" shows one row for each Care Group when all Care Groups are chosen, and one row for each worker when one is chosen.
+
+Build 0.50. The app opens on a welcome screen with two choices:
 
 **New in build 0.42.2: more landmarks on the map.** No SQL. A map fetched from now on also shows pharmacies, fuel stations, police stations, bus and lorry stations, water points, community centres, football fields, hotels and guest houses, and supermarkets, where OpenStreetMap has them. A map saved earlier (and the built-in map) keeps its old landmarks until the Administrator fetches the area again. The screen Choose a new map area has a button that copies the lines to paste into overpass-turbo, and the Instructions (PDF) were updated.
 

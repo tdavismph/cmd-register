@@ -15,22 +15,27 @@ const hhGps=h=>(h&&h.cen&&h.cen.gps&&!h.cen.gps.map&&h.cen.gps)||(h&&h.cen&&h.ce
 const LOCWHERE={mkt:"Market or shop",fac:"Health facility",grp:"Neighbor Group or other meeting",wrk:"Place of work",oth:"Somewhere else"};
 const locRole=r=>r==="ln"||r==="lnt"||r==="prom";
 let LOCW=null;
+/* With the example data the device's own location is not read (no permission is asked, and a learner far from the example households is not questioned at every visit):
+   a reading 12 m from the house is assumed, or window.LOCSIM metres from it, which the training lesson on this subject sets. */
+const locDemo=()=>!LIVE;
+const locSim=h=>{if(!h)return null;const m=+window.LOCSIM>0?+window.LOCSIM:12;return {lat:+(h.lat+m/111320).toFixed(6),lon:h.lon,acc:8,t:Date.now()};};
+const locFix=h=>LOCW?(LOCW.sim?locSim(h):LOCW.fix):null;
 function locStop(){if(LOCW&&LOCW.id!=null&&navigator.geolocation){try{navigator.geolocation.clearWatch(LOCW.id);}catch(e){}}LOCW=null;}
 function locStart(F){const key=F.pid+"|"+(F.kind||"");if(LOCW&&LOCW.key===key)return;locStop();
-  const W=LOCW={key,t0:Date.now(),fix:null,err:"",id:null};if(!locRole(me().role))return;
+  const W=LOCW={key,t0:Date.now(),fix:null,err:"",id:null};if(!locRole(me().role))return;if(locDemo()){W.sim=true;return;}
   if(!navigator.geolocation){W.err="none";return;}
   try{W.id=navigator.geolocation.watchPosition(p=>{const g={lat:+p.coords.latitude.toFixed(6),lon:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy),t:Date.now()};
       if(!W.fix||g.acc<=W.fix.acc||g.t-W.fix.t>60000)W.fix=g;},e=>{W.err=e&&e.code===1?"denied":"none";},{enableHighAccuracy:true,maximumAge:0,timeout:30000});}catch(e){W.err="none";}}
 const locFar=(g,h)=>!!(g&&h)&&g.acc<=LOCPOOR&&locM(g,h)>LOCX()+g.acc+(h.acc||0);
 const locAnsOk=F=>F.la==="h"||(F.la==="e"&&!!F.lw&&(F.lw!=="oth"||!!(F.lt||"").trim()))||(F.la==="l"&&!!F.ld&&F.ld<=TODAY&&!!(F.ly||"").trim());
 /* called by saveVisit before anything is changed: true when the worker must answer first */
-function locAsk(F,h){if(!locRole(me().role))return false;const g=LOCW&&LOCW.fix,hg=hhGps(h);if(!locFar(g,hg)){F.lq=null;return false;}
+function locAsk(F,h){if(!locRole(me().role))return false;const hg=hhGps(h),g=locFix(hg);if(!locFar(g,hg)){F.lq=null;return false;}
   const had=!!F.lq;F.lq={d:Math.round(locM(g,hg))};if(locAnsOk(F))return false;F.ltry=had;return true;}
 const locAbKey=()=>"cmd_locab_"+(UI.who||"");
 const locAbGet=()=>{try{return JSON.parse(localStorage.getItem(locAbKey())||"[]");}catch(e){return [];}};
 function locAbAdd(hh){try{const a=locAbGet();a.push([hh,TODAY]);localStorage.setItem(locAbKey(),JSON.stringify(a.slice(-50)));}catch(e){}}
 /* called by saveVisit once the visit record exists */
-function locStamp(v,F,h){if(!locRole(me().role))return;const W=LOCW,g=W&&W.fix,hg=hhGps(h),o={t0:W?W.t0:null,t1:Date.now()};
+function locStamp(v,F,h){if(!locRole(me().role))return;const W=LOCW,hg=hhGps(h),g=locFix(hg),o={t0:W?W.t0:null,t1:Date.now()};
   if(g){v.gps={lat:g.lat,lon:g.lon,acc:g.acc};if(hg)o.d=Math.round(locM(g,hg));else o.n="nohh";}else o.n=(W&&W.err)||"none";
   if(F.lq&&locAnsOk(F)){o.a=F.la;if(F.la==="e"){o.w=F.lw;if((F.lt||"").trim())o.note=F.lt.trim();}if(F.la==="l"){o.ld=F.ld;o.notes=(F.ly||"").trim();}}
   const ab=locAbGet();if(ab.length){o.ab=ab;try{localStorage.removeItem(locAbKey());}catch(e){}}
@@ -70,10 +75,12 @@ function locRep(ids){const r=me().role;if(r!=="lnt"&&r!=="prom"&&r!=="admin")ret
   if(!vs.length)return o+'<p class="small muted">No visit in this period has a location record yet.</p></div>';
   const same=locSame(vs),by=new Map();for(const v of vs)(by.get(v.by)||by.set(v.by,[]).get(v.by)).push(v);
   const ws=[...by.keys()].map(i=>IX.w[i]||{id:i,name:i,role:""}).sort((x,y)=>(x.role<y.role?1:x.role>y.role?-1:0)||(x.name<y.name?-1:1)),n=(m,c)=>m.filter(v=>locCls(v)===c).length,td=x=>"<td class='n'>"+x+"</td>";
-  const flagged=w=>by.get(w.id).some(v=>locCls(v)!=="home"||locFast(v)),shown=ws.length>30?ws.filter(flagged):ws;
+  /* one worker to a row for one Care Group; one Care Group to a row (Leader Neighbors with their Trainer) when there are many workers */
+  const grp=ws.length>30,gk=w=>grp&&w.role==="ln"&&w.lnt?w.lnt:w.id,G=new Map();for(const w of ws){const k=gk(w);(G.get(k)||G.set(k,[]).get(k)).push(...by.get(w.id));}
+  const gname=k=>{const w=IX.w[k]||{name:k,role:""};return grp&&w.role==="lnt"?"Care Group "+w.cg+" · "+w.name+", and the Leader Neighbors":(ROLE[w.role]||"")+" · "+w.name;};
   o+=tbl(["Worker","#Visits with a location record","#At the home","#Met elsewhere","#Tablet far from the home","#Entered later","#No reading, or an uncertain one","#Not saved after the question","#Same place, 3 or more households","#Form open under 1 minute"],
-    shown.map(w=>{const m=by.get(w.id);return "<tr><td>"+esc((ROLE[w.role]||"")+" · "+w.name)+"</td>"+td(m.length)+td(n(m,"home"))+td(n(m,"else"))+td(n(m,"dis")+n(m,"far"))+td(n(m,"late"))+td(n(m,"no")+n(m,"unc"))+td(m.reduce((s,v)=>s+((v.gl.ab||[]).length),0))+td(m.filter(v=>same.has(v.id)).length)+td(m.filter(locFast).length)+"</tr>";}))+
-    (shown.length<ws.length?'<p class="small muted">'+ws.length+" workers. The table lists those with at least one visit that was not plainly at the home. Choose one Care Group to list every worker.</p>":"");
+    [...G.keys()].map(k=>{const m=G.get(k);return "<tr><td>"+esc(gname(k))+"</td>"+td(m.length)+td(n(m,"home"))+td(n(m,"else"))+td(n(m,"dis")+n(m,"far"))+td(n(m,"late"))+td(n(m,"no")+n(m,"unc"))+td(m.reduce((s,v)=>s+((v.gl.ab||[]).length),0))+td(m.filter(v=>same.has(v.id)).length)+td(m.filter(locFast).length)+"</tr>";}))+
+    (grp?'<p class="small muted">One row for each Care Group. Choose one Care Group to list each worker.</p>':"");
   const W={mkt:"market or shop",fac:"health facility",grp:"Neighbor Group or other meeting",wrk:"place of work",oth:"somewhere else"},rows=[];
   const row=(v,why)=>{const h=IX.hh[v.hh]||{},p=IX.p[v.p]||{},w=IX.w[v.by]||{};rows.push("<tr><td>"+v.d+"</td><td>"+esc(w.name||"")+"</td><td>"+esc((h.head||"")+(h.no?" · "+h.no:""))+"</td><td>"+esc(p.name||"")+"</td><td>"+esc(why)+"</td><td class='n'>"+(v.gl.d!=null?(v.gl.d>=1000?(v.gl.d/1000).toFixed(1)+" km":v.gl.d+" m"):"–")+"</td></tr>");};
   const pri=v=>same.has(v.id)?0:locCls(v)==="dis"?1:locCls(v)==="far"?2:locCls(v)==="late"?3:locFast(v)||locNight(v)?4:5;
@@ -85,10 +92,10 @@ function locRep(ids){const r=me().role;if(r!=="lnt"&&r!=="prom"&&r!=="admin")ret
     if(c==="else")why.push("Met elsewhere: "+(W[v.gl.w]||"")+(v.gl.note?" ("+v.gl.note+")":""));
     if(locFast(v))why.push("Form open for under 1 minute");if(locNight(v))why.push("Saved between 22:00 and 05:00");
     (v.gl.ab||[]).forEach(x=>{const h=IX.hh[x[0]]||{};why.push("Before this visit, a visit to "+(h.head||"a household")+" was not saved after the question ("+x[1]+")");});
-    if(why.length&&rows.length<40)row(v,why.join(". "));}
+    if(why.length&&rows.length<(grp?20:40))row(v,why.join(". "));}
   for(const w of ws){const ok=by.get(w.id).filter(v=>locCls(v)==="home"&&!locFast(v)&&!same.has(v.id));if(!ok.length)continue;const r2=rng([...(w.id+TODAY.slice(0,7))].reduce((s,c)=>s*31+c.charCodeAt(0)|0,7));
-    const pick=new Set();for(let i=0;i<8&&pick.size<Math.min(ws.length>30?1:2,ok.length);i++)pick.add(ok[Math.floor(r2()*ok.length)]);if(rows.length<90)pick.forEach(v=>row(v,"Random check"));}
-  return o+"<h3>Households for a spot check</h3>"+tbl(["Recorded","Worker","Household","Person","Why it is listed","#Distance"],rows)+'<p class="small muted">Up to 40 listed visits, then visits recorded at the home that are chosen by a fixed rule each month, so that a check is not a sign of suspicion.</p></div>';}
+    const pick=new Set();for(let i=0;i<8&&pick.size<Math.min(2,ok.length);i++)pick.add(ok[Math.floor(r2()*ok.length)]);if(!grp)pick.forEach(v=>row(v,"Random check"));}
+  return o+"<h3>Households for a spot check</h3>"+tbl(["Recorded","Worker","Household","Person","Why it is listed","#Distance"],rows)+'<p class="small muted">'+(grp?"The 20 visits that most need a check. Choose one Care Group to add visits chosen for a random check.":"Up to 40 listed visits, then two visits recorded at the home for each worker, chosen by a fixed rule each month, so that a check is not a sign of suspicion.")+"</p></div>";}
 /* example data: most visits at the home; some met elsewhere or entered later; one Leader Neighbor with visits to several households saved from one place */
 function locExample(){const B=rng(4107),a=addD(TODAY,-120),wk=Object.keys(LOCWHERE),day=d=>new Date(d+"T00:00:00").getTime();let bad=null;
   for(const v of S.v){if(v.d<a||v.gl)continue;const w=IX.w[v.by];if(!w||!locRole(w.role))continue;const h=hhGps(IX.hh[v.hh]);if(!h)continue;
