@@ -551,7 +551,7 @@ function build(){
   {const A=rng(1130);for(const g of GM())if(!g.who){const co=(IX.lnH[g.ln]||[]).filter(hhMonthly).flatMap(h=>IX.hhP[h.id].filter(p=>alive(p)&&(inCare(p)||atRisk(p)))).map(p=>({n:p.name,k:A()})).sort((x,y)=>x.k-y.k);g.who=co.slice(0,Math.min(g.att,co.length)).map(x=>x.n);g.att=g.who.length;if(g.m===CUR)g.cohort=co.length;}
    for(const t of S.w.filter(w=>w.role==="lnt")){const L=S.w.filter(w=>w.role==="ln"&&w.lnt===t.id);for(let m=0;m<=CUR;m++)for(const day of[4,18]){const d=addD(mStart(m),day);if(d>TODAY||!L.length)continue;
      S.gm.push({id:"cg_"+t.id+"_"+m+"_"+day,kind:"cg",ln:t.id,m,d,who:L.filter(()=>A()<.88).map(l=>l.id),of:L.length,refs:A()<.9?"y":"n",by:t.id});}}}
-  index();conExample();locExample();
+  index();conExample();phExample();locExample();
   if(!GM().some(g=>g.ln==="l20"&&g.m===CUR)){index();const n=IX.lnH.l20.flatMap(h=>IX.hhP[h.id]).filter(p=>alive(p)&&(inCare(p)||atRisk(p))).length;S.gm.push({id:uid("g"),ln:"l20",m:CUR,d:addD(mStart(CUR),6),lesson:CUR,att:Math.max(2,n-2),cohort:n});}
 }
 /* Languages for the counselling pages only. The built-in word lists (TRX) are inside the app, so they work with no connection.
@@ -832,6 +832,7 @@ function vPerson(){if(alive(IX.p[UI.pid])&&conHide(IX.p[UI.pid]))return conPage(
   if(p.glu.length)o+='<div class="card"><h3>Blood sugar</h3>'+tbl(["Date","Test","Result","By"],p.glu.slice().reverse().map(g=>"<tr><td>"+fmtD(g.d)+"</td><td>"+(g.t==="a1c"?"HbA1c (clinic)":g.t==="fast"?"Fasting venous (clinic)":"Fingerstick"+(g.fast?", fasting":""))+"</td><td>"+(gluPos(g)?"<b>":"")+g.v+(g.t==="a1c"?"%":" mmol/L")+(gluPos(g)?"</b>":"")+"</td><td>"+(g.by==="cl"?"Clinic":"Promoter")+"</td></tr>"))+"</div>";
   if(refs.length)o+='<div class="card"><h3>Referrals</h3>'+tbl(["Date","Reason","Outcome","Follow-up entries"],refs.map(x=>"<tr><td>"+fmtD(x.d)+"</td><td>"+esc(rz(x.code))+"</td><td>"+refOutcome(x)+"</td><td style='min-width:200px'>"+((x.fu||[]).map(fuLine).join("")||'<span class="small muted">None</span>')+"</td></tr>"))+(alive(p)&&canFu()&&refs.some(refOpen)?'<div class="row"><button data-act="fu" data-id="'+p.id+'">Referral follow-up</button></div>':"")+"</div>";
   if(vs.length)o+='<div class="card"><h3>Visits</h3>'+tbl(["Date","Reading","Medicine every day","Page shown","Commitment"],vs.slice(0,8).map(v=>"<tr><td>"+fmtD(v.d)+"</td><td>"+(v.s?v.s+"/"+v.di:"")+"</td><td>"+(v.med==="y"?"Yes":v.med==="n"?"No: "+esc(whyList(v).map(whyLbl).join("; ")+(v.whyTxt?" ("+v.whyTxt+")":""))+(v.missed&&v.missed.length?'<div class="small muted">Missed: '+esc(v.missed.join("; "))+"</div>":""):"")+"</td><td>"+v.pages.filter(pgShow).map(k=>esc(PAGES[k][1])).join("; ")+"</td><td>"+esc(commitShow(v.commit))+"</td></tr>"))+"</div>";
+  o+=phCard(p);
   o+=conHist(p);
   const evs=S.ev.filter(e=>e.p===p.id);if(evs.length)o+='<div class="card"><h3>Events</h3>'+evs.map(e=>"<p>"+fmtD(e.d)+": "+esc(e.type)+"</p>").join("")+"</div>";
   return o;}
@@ -1229,7 +1230,7 @@ function vReports(){const ids=scope(),c=calc(ids),T=CFG.targets,r1=x=>x==null?""
   o+='<h2 class="rep">6. Habits and risk</h2><div class="card">'+tbl(["Adults 35+ asked at two or more visits ("+c.hb+")","#First answer","#Latest answer","#Target"],[hr("No salt added at the table yesterday",H.salt),hr("At most one sweet drink yesterday",H.drinks),hr("Active for 30 minutes on five or more days of the last seven",H.act,T.active),hr("Does not use tobacco",H.tob)])+"<p class='small'>Raised waist measurement: "+c.waist[0]+" of "+c.waist[1]+" adults measured ("+pct(c.waist[0],c.waist[1])+"%).</p><p class='small muted'>These are answers given to the Leader Neighbor, who also does the counselling, so they may overstate change. The baseline and endline surveys are the measure of behaviour.</p></div>";
   const dc={};for(const p of c.deaths)dc[p.death.cause]=(dc[p.death.cause]||0)+1;const et={};for(const e of c.ev)et[e.type]=(et[e.type]||0)+1;
   o+='<h2 class="rep">7. Events and deaths</h2><div class="card">'+tbl(["Event since the start of home visits","#Number"],EVENTS.map(t=>"<tr><td>"+t+"</td><td class='n'>"+(et[t]||0)+"</td></tr>"))+tbl(["Deaths among adults 35+ since the census, by reported cause","#Number"],Object.entries(dc).sort((a,b)=>b[1]-a[1]).map(([k,n])=>"<tr><td>"+esc(k)+"</td><td class='n'>"+n+"</td></tr>").concat(["<tr><td><b>All deaths</b> ("+c.deathsDx+" in people diagnosed with hypertension or diabetes)</td><td class='n'><b>"+c.deaths.length+"</b></td></tr>"]))+"<p class='small muted'>At this population size the number of deaths is too small to show an effect of the project. Deaths are recorded to close each person's record and to prepare for a larger programme.</p></div>";
-  o+=conRep(ids);o+=locRep(ids);
+  o+=conRep(ids);o+=phRep(ids);o+=locRep(ids);
   if(me().role!=="ln"){const rows=[...ids].map(i=>lnRow(IX.w[i]));const tot=(k)=>rows.reduce((a,r)=>a+r[k],0);
     o+='<h2 class="rep">8. Work done</h2><div class="card"><div class="tblwrap"><table>'+barHead+bar("Monthly home visits done this month",tot("done"),tot("mo"),0,"Households with a patient or a person at risk")+bar("Screening households visited in the last four months",tot("up"),tot("sc"),0)+bar("Group lessons held this month",rows.filter(r=>r.gmNow).length,rows.length,0)+bar("Patients' attendance at Neighbor Group lessons, all months",c.gm.reduce((a,g)=>a+g.att,0),c.gm.reduce((a,g)=>a+g.cohort,0),0)+bar("Care Group meetings held this month (two expected for each Care Group)",c.cgNow,c.cgExp,0)+bar("Leader Neighbors' attendance at Care Group meetings, all months",c.cg.reduce((a,g)=>a+g.who.length,0),c.cg.reduce((a,g)=>a+g.of,0),0)+"</table></div><p class='small'>"+c.visits+" home visit records in all.</p></div>"+qReport(ids);}
   else{const mine=["home","group"].map(k=>qLast(me().id,k)).filter(Boolean);o+='<h2 class="rep">My QIVC scores</h2>'+(mine.length?mine.map(x=>qDetail(x,"ln")).join(""):'<div class="card"><p class="muted">Your Trainer has not yet observed a home visit or a group lesson.</p></div>');}
@@ -1262,7 +1263,7 @@ function vSettings(){const M=CFG.model,row=(l,v)=>"<tr><td>"+l+"</td><td class='
   return "<h1>Settings</h1>"+modSettings()+unitSettings()+kpcSettings()+pzSettings()+"<div class='card'><h3>Rules built into the visit (demonstration narrative, section 4.4)</h3>"+tbl(["Rule","#Value"],[row("Raised blood pressure","140/90 or more"),row("Refer promptly, with no warning sign","180/110 or more"),row("Pregnant: refer now","140/90 or more, one reading"),row("Pregnant: emergency","160/110 or more"),row("Never diagnosed: refer","raised on two days"),row("Never diagnosed, first reading "+CFG.bp.soon.join("/")+" or more","re-check within "+CFG.soonDays+" days"),row("Medicine not taken, and the only reason is that the facility or pharmacy had none","no referral for that; the Promoter checks the stock"),row("Medicine not taken because there are too many, or the person is unsure when to take each","routine referral for a review of medicines"),row("Already diagnosed: refer back","raised once, or off the medicine"),row("Any warning sign","emergency, same day"),row("Warning sign that has passed, not yet seen by a health worker (draft)","stroke signs: in the last 7 days emergency, longer ago prompt referral; chest pain or breathlessness: in the last 7 days prompt, longer ago routine; severe headache: in the last 7 days routine if the reading is 140/90 or more"),row("Stroke or heart attack survivor","monthly visits; medicine question at every visit; emergency plan page at the first visit and every third visit after"),row("Survivor not taking the medicine every day, or with no medicine on the clinic's record","routine referral for a review of medicines"),row("Fingerstick blood sugar: emergency, same day",CFG.glu.emerg+" or more; "+CFG.glu.sick+" or more with a danger sign; below "+CFG.glu.vlow.toFixed(1)+"; below "+CFG.glu.low+" with a danger sign (mmol/L)"),row("Fingerstick blood sugar: low, give sugar and refer within days","below "+CFG.glu.low+" mmol/L"),row("No new routine referral after a facility visit","for "+CFG.noRefer+" days"),row("No new routine referral after a referral is closed as declined, unless the person is now willing","for "+CFG.declineWait+" days"),row("Re-check after a normal reading, and screening visits","every "+CFG.recheck+" days"),row("Fingerstick sugar raised (random / fasting)",CFG.glu.rand+" / "+CFG.glu.fast.toFixed(1)+" mmol/L"),row("African Diabetes Risk Score that counts as raised","above "+CFG.adrs.cut),row("Raised waist (men / women)",CFG.waist.M+" / "+CFG.waist.F+" cm")])+"<p class='small muted'>The blood pressure rules follow the narrative, which cites the WHO HEARTS and PEN protocols and the Ghana Standard Treatment Guidelines. The sugar values are the WHO diagnostic values. The risk score and waist values are drafts. The "+CFG.noRefer+"-day limit on routine referrals is a project decision (20 November 2026); emergencies, readings of 180/110 or more, pregnancy, foot sores and raised sugar screens are always referred. All need review by clinical staff in Ghana before field use.</p></div>"+
   "<div class='card'><h3>Assumptions for the modelled events averted "+inf("Modelled events averted","The Reports page gives an estimate of how many strokes, heart attacks and deaths the fall in blood pressure may have prevented. It is a calculation, not a count of real events.","The calculation starts from these two rates: how many such events and deaths would be expected each year among 100 people with hypertension if nothing were done. A higher rate gives a higher estimate.","Change them only when the project has agreed a source for Ghana.")+"</h3><div class='row'><label>Major cardiovascular events per 100 people with hypertension per year "+num("m.cvdRate",M.cvdRate,"",90)+"</label></div><div class='row'><label>Deaths per 100 people with hypertension per year "+num("m.deathRate",M.deathRate,"",90)+"</label></div><p class='small muted'>These are planning figures, not Ghanaian data. Replace them when a local source is agreed.</p></div>"+
   "<div class='card'><h3>Diabetes-risk flag</h3><div class='row'><label>African Diabetes Risk Score counted as raised when above "+num("a.cut",CFG.adrs.cut,"",90)+"</label>"+adrsInfo()+"</div><p class='small muted'>The score uses age, waist and hypertension (Mayige 2014; derived in Tanzania, Senegal and Guinea). An adult aged 35 or older with a raised score moves to monthly visits. The published cut-off for South Africa is 1.46. The project uses 3.5, so that each Leader Neighbor's monthly cohort stays near 12 people; neither value has been checked in Ghana. A higher cut-off flags fewer people. Every adult aged 35 or older has the fingerstick test whatever the score.</p></div>"+
-  (live()?startCard()+liveCard():"<div class='card'><h3>Data</h3><p class='small muted'>Build 0.50, example mode. All people and results are fictitious. Records entered here stay on this device until the page is closed, and nothing is sent to a server.</p></div>");}
+  (live()?startCard()+liveCard():"<div class='card'><h3>Data</h3><p class='small muted'>Build 0.51, example mode. All people and results are fictitious. Records entered here stay on this device until the page is closed, and nothing is sent to a server.</p></div>");}
 
 /* ---------- frame ---------- */
 function render(){const w=me(),y=window.scrollY;const tabs=TABS[w.role].filter(t=>t[0]!=="account"||live());if(!tabs.some(t=>t[0]===UI.tab))UI.tab=tabs[0][0];
@@ -1270,7 +1271,7 @@ function render(){const w=me(),y=window.scrollY;const tabs=TABS[w.role].filter(t
   document.body.classList.toggle("census",w.role==="enum");
   $("#nav").innerHTML=UI.mode==="cz"?"":tabs.map(t=>'<button class="tab'+(t[0]===UI.tab&&!UI.mode?" on":"")+'" data-tab="'+t[0]+'">'+t[1]+"</button>").join("");
   const V={today:vToday,hhs:vHhs,group:vGroup,reports:vReports,coach:vCoach,refs:vRefs,screen:vScreen,recheck:vRecheck,stock:vStock,patients:vPatients,workers:vWorkers,settings:vSettings,pages:vPages,trans:vTrans,compare:vCompare,account:vAccount,census:vCensus,callbacks:vCallbacks,chelp:vCHelp,cprog:vCProg,cmap:vCMap,ngs:vNG,kpc:vKpcAdmin,kform:vKform};
-  const M={hh:vHh,person:vPerson,visit:vVisit,clinic:vClinic,event:vEvent,qivc:vQivc,addhh:vAddHh,fu:vFu,stk:vStk,cgm:vCgm,cz:vCz,kpc:vKpc,hv:vHv,mapsel:vMapSel,con:vCon};
+  const M={hh:vHh,person:vPerson,visit:vVisit,clinic:vClinic,event:vEvent,qivc:vQivc,addhh:vAddHh,fu:vFu,stk:vStk,cgm:vCgm,cz:vCz,kpc:vKpc,hv:vHv,mapsel:vMapSel,con:vCon,ph:vPh};
   $("#app").innerHTML=(UI.mode?"":unsentCard())+(UI.mode?M[UI.mode]:V[UI.tab])();if(UI.keep){window.scrollTo(0,y);UI.keep=false;}else window.scrollTo(0,0);}
 function roleSel(){const g=(r,l)=>'<optgroup label="'+l+'">'+S.w.filter(w=>w.role===r).map(w=>'<option value="'+w.id+'">'+esc(r==="admin"?"Administrator":r==="clinic"?"Clinic":w.name+(w.cg?" (Care Group "+w.cg+")":""))+"</option>").join("")+"</optgroup>";
   $("#role").innerHTML=g("admin","Administrator")+g("prom","Promoters (CHO)")+g("clinic","Clinic")+g("lnt","Leader Neighbor Trainers")+g("ln","Leader Neighbors")+g("enum","Enumerators (census)")+g("sup","Survey supervisor")+g("tr","Translator");$("#role").value=UI.who;}
@@ -1943,7 +1944,7 @@ function czLocate(o){if(!navigator.geolocation){o.gpsMsg="This tablet cannot giv
 
 /* the form */
 const czAdult=()=>({name:"",sex:null,age:"",here:null});
-const czAns=a=>Object.assign(a,{cz:null,czwhy:[],cztxt:"",dxH:null,rxH:null,dxD:null,rxD:null,st:null,mi:null,preg:null,fam:null,prev:null,r:[["",""],["",""],["",""]],nobp:false,warn:[],ht:"",waist:""});
+const czAns=a=>Object.assign(a,{phs:null,phn:"",msg:null,mh:null,cz:null,czwhy:[],cztxt:"",dxH:null,rxH:null,dxD:null,rxD:null,st:null,mi:null,preg:null,fam:null,prev:null,r:[["",""],["",""],["",""]],nobp:false,warn:[],ht:"",waist:""});
 function czStart(h){const F={cz:1,step:"arrive",hist:[],hid:h?h.id:null,gps:h?h.cen.gps:null,gpsMsg:"",lm:h?h.cen.lm||"":"",out:null,cbTime:h?h.cen.cbTime||"":"",lang:h?h.cen.lang||"":"",head:"",ph:h?h.cen.ph||"":"",nhis:null,kids:"",ad:[czAdult()],i:0,sub:"hx",tried:false};UI.F=F;UI.mode="cz";}
 function czReturn(h){const F={cz:1,step:"person",hist:[],hid:h.id,revisit:true,ad:czPend(h).map(p=>czAns({pid:p.id,name:p.name,sex:p.sex,age:p.age,here:null})),i:0,sub:"here",tried:false};UI.F=F;UI.mode="cz";}
 const czFull=a=>+a.age>=CZ.full||a.dxH==="y"||a.dxD==="y"||a.preg==="y";   // build 0.48: a pregnant woman is measured whatever her age
@@ -1962,7 +1963,7 @@ function czMissing(F){const a=F.ad[F.i];
   if(F.step==="arrive")return !F.out||(!F.gps&&!F.lm.trim())||(!!CZCB[F.out]&&!F.lm.trim())||(F.out==="lang"&&!(F.lang||"").trim());
   if(F.step==="list")return (F.ad[0].name=F.head.trim(),!F.head.trim())||!F.nhis||F.kids===""||F.ad.some(x=>!x.name.trim()||!x.sex||!(+x.age>=18&&+x.age<=110)||!x.here);
   if(F.step==="person"&&F.sub==="here")return !a.here;
-  if(F.step==="person"&&F.sub==="hx"){if(!a.cz)return true;if(a.cz==="n")return false;if(!a.dxH||!a.dxD||(a.dxH==="y"&&!a.rxH)||(a.dxD==="y"&&!a.rxD))return true;
+  if(F.step==="person"&&F.sub==="hx"){if(!a.cz)return true;if(a.cz==="n")return false;if(phCensusMiss(a))return true;if(!a.dxH||!a.dxD||(a.dxH==="y"&&!a.rxH)||(a.dxD==="y"&&!a.rxD))return true;
     if(a.sex==="F"&&+a.age<50&&!a.preg)return true;
     return czFull(a)&&(!a.st||!a.mi||!a.fam||!a.prev);}
   if(F.step==="person"&&F.sub==="ms"){const d=czDec(a);return !a.nobp&&(!d||(d.hi&&!a.warn.length));}
@@ -1998,6 +1999,7 @@ function vCz(){const F=UI.F,a=F.ad[F.i],miss=k=>F.tried&&k,q8=czQueue(F),pos=q8.
       o+=who+'<div class="card"><h3>Ask this person</h3>'+say("We are working with a Salvation Army health project. May I ask you a few questions about your health"+(full?" and check your blood pressure":"")+"? Later, a neighbour trained by the project may visit to help people stay healthy. What you tell me is kept private, and you may say no to any part.")+
         q("This person's answer",cseg(P+"cz",Object.entries(CONCZ),a.cz),miss(!a.cz),"Yes: questions and measurements now, and the project may contact the person later. Census only: questions and measurements now, and no contact afterwards. No: record nothing but the name.")+
         (a.cz==="n"||a.cz==="c"?q("Reasons, if the person gives any",'<div class="seg multi neutral">'+Object.keys(CONWHY).map(k=>'<button data-cm="'+P+'czwhy" data-v="'+k+'" class="'+((a.czwhy||[]).includes(k)?"on":"")+'">'+esc(CONWHY[k])+"</button>").join("")+"</div>")+q("Other reason, in the person's words",ctxt(P+"cztxt",a.cztxt||"","Optional")):"")+
+        phCensus(F,a)+
         (a.cz==="n"?todo("Thank the person. Ask no health questions and take no measurement. Only the name stays on the list.")+'<div class="row"><button class="pri tap" data-act="cznext">Next</button></div></div>':"");
       if(a.cz!=="n")o+=(a.cz?"":'<p class="small muted">Record the answer before the questions below.</p>')+'<h3>Questions</h3>'+say("I will ask a few questions about your health. Answer only what a health worker has told you.")+
         q("Has a health worker ever told you that you have high blood pressure?",cseg(P+"dxH",YN,a.dxH),miss(!a.dxH))+(a.dxH==="y"?q("Are you taking medicine for it now?",cseg(P+"rxH",YN,a.rxH),miss(!a.rxH)):"")+
@@ -2034,6 +2036,7 @@ function czPerson(h,a,F){let p=a.pid?IX.p[a.pid]:null;const seen=a.here==="y";
   // build 0.47: each adult's own answer. "No" keeps the name only; "Census only" keeps today's answers and measurements and rules out later contact
   if(a.cz&&!(p.con||[]).some(e=>e.k==="cz"&&e.d===TODAY))conSet(p,Object.assign({k:"cz",a:a.cz},a.cz==="y"?{}:{why:(a.czwhy||[]).filter(x=>x!=="__none"),txt:(a.cztxt||"").trim()}));
   if(a.cz==="n"){p.cen={st:"declined",d:TODAY};return;}
+  if(a.cz==="y"&&phOn())phSave(p,a);   // build 0.51: phone number and consent to messages
   // rxPre: already on treatment at the census; the start date is not known, so the census date stands in for it
   if(a.dxH==="y")p.htn=Object.assign({dx:true,src:"self",base:true},a.rxH==="y"?{rx:true,rxStart:TODAY,rxPre:true}:{});
   if(a.dxD==="y")p.dm=Object.assign({dx:true,src:"self",base:true},a.rxD==="y"?{rx:true,rxStart:TODAY,rxPre:true}:{});
@@ -3061,8 +3064,8 @@ function conLabel(p){const s=conState(p);
   if(s.cv==="l")return["Not now: ask again at the next contact",""];
   if(s.cv==="y")return["Agreed to visits","good"];return null;}
 const conChip=p=>{const l=p.con&&conLabel(p);return l?chip(l):"";};
-function conHist(p){if(!(p.con||[]).length)return"";const K={cz:"Census",cv:"First home visit",stop:"Visits stopped",res:"Visits resumed"};
-  return '<div class="card"><h3>Consent record</h3>'+tbl(["Date","Step","Answer","Reasons","By"],p.con.map(e=>"<tr><td>"+fmtD(e.d)+"</td><td>"+K[e.k]+"</td><td>"+esc(e.k==="cz"?CONCZ[e.a]:e.k==="cv"?CONCV[e.a]:e.k==="stop"?(e.grp?"Home visits and group meetings":"Home visits only"):CONRES[e.how]||"")+"</td><td>"+esc(conWhyTxt(e))+"</td><td>"+esc((IX.w[e.by]||{}).name||"")+"</td></tr>"))+"</div>";}
+function conHist(p){if(!(p.con||[]).length)return"";const K={cz:"Census",cv:"First home visit",stop:"Visits stopped",res:"Visits resumed",msg:"Messages"};
+  return '<div class="card"><h3>Consent record</h3>'+tbl(["Date","Step","Answer","Reasons","By"],p.con.map(e=>"<tr><td>"+fmtD(e.d)+"</td><td>"+K[e.k]+"</td><td>"+esc(e.k==="cz"?CONCZ[e.a]:e.k==="cv"?CONCV[e.a]:e.k==="stop"?(e.grp?"Home visits and group meetings":"Home visits only"):e.k==="msg"?(e.a==="y"?"Agreed"+(e.hl==="g"?", general wording only":", may mention blood pressure or sugar"):"Declined"):CONRES[e.how]||"")+"</td><td>"+esc(conWhyTxt(e))+"</td><td>"+esc((IX.w[e.by]||{}).name||"")+"</td></tr>"))+"</div>";}
 /* what a Leader Neighbor or a Trainer sees for a person who declined or stopped: the name and the consent status only */
 function conCard(p){const re=conReask(p),urg=openRef(p).filter(r=>r.urg<3);
   return '<div class="card"><div class="row"><div class="grow"><h2>'+esc(p.name)+'</h2></div><button data-pid="'+p.id+'">Consent record</button></div><div class="row">'+conChip(p)+"</div>"+
@@ -3084,6 +3087,7 @@ function conVisitCard(F,p){const a=F.cva,miss=F.tried&&!a;
     (a==="g"||a==="n"?q("Reasons, if the person gives any",multi("cvwhy",Object.keys(CONWHY),F.cvwhy,true,false,k=>esc(CONWHY[k])))+q("Other reason, in the person's words",'<input data-cn="cvtxt" value="'+esc(F.cvtxt||"")+'" placeholder="Optional">'):"")+
     (a==="g"||a==="n"?todo("Thank the person. Say that they may change their mind at any time by telling you or the clinic. Do not ask again for 12 months unless they ask."):"")+
     (a==="l"?todo("Thank the person. You will be reminded to ask again at the next visit that falls due."):"")+
+    phVisit(F,p)+(F.tried&&a&&phVisitNeed(F,p)&&phMiss(F)?'<div class="note bad">Please complete the phone and message items marked with *.</div>':"")+
     (miss?'<div class="note bad">Please record the answer.</div>':"")+
     '<div class="row"><button class="pri tap" data-act="consave">'+(a==="y"?"Continue to the visit":"Save")+"</button></div>"+
     '<p class="small muted">If the person has a warning sign now (chest pain, weakness on one side, a drooping face, trouble speaking), do not wait for this question.</p><div class="row"><button data-act="conskip">A warning sign needs attention now: go to the visit</button></div></div>';
@@ -3107,12 +3111,12 @@ document.addEventListener("click",e=>{const el=e.target.closest("button");if(!el
     UI.note=[F.kind==="stop"?"Recorded. "+p.name+" will not be visited"+(F.scope==="a"?", and is no longer invited to group meetings.":", and is still invited to group meetings."):"Recorded. "+p.name+" is on the list of visits again."+(live()&&p.wh?" The health record returns to this tablet at the next connection.":""),"good"];
     if(F.kind!=="stop"&&p.wh&&!live())delete p.wh;UI.F=null;UI.mode=conHide(p)?"hh":"person";UI.hh=p.hh;return render();}
   if(A==="conskip"){F.cvAsk=false;UI.keep=false;return render();}
-  if(A==="consave"){if(!F.cva){F.tried=true;UI.keep=true;return render();}const p=IX.p[F.pid];
+  if(A==="consave"){if(!F.cva||(phVisitNeed(F,IX.p[F.pid])&&phMiss(F))){F.tried=true;UI.keep=true;return render();}const p=IX.p[F.pid];if(phVisitNeed(F,p))phSave(p,F);
     conSet(p,Object.assign({k:"cv",a:F.cva},F.cva==="g"||F.cva==="n"?{why:F.cvwhy.slice(),txt:(F.cvtxt||"").trim()}:{}));
     if(F.cva==="y"){F.cvAsk=false;F.tried=false;return render();}
     UI.note=[F.cva==="l"?"Recorded. You will be reminded to ask "+p.name+" again at the next visit.":"Recorded. "+p.name+" will not be visited"+(F.cva==="g"?", and is invited to group meetings.":"."),"good"];UI.F=null;UI.mode="hh";UI.hh=p.hh;return render();}});
 /* reports: answers at the two steps, visits stopped, and the reasons given */
-function conRep(ids){const P=S.p.filter(p=>ids.has((IX.hh[p.hh]||{}).ln)&&!p.death&&(p.con||[]).length);if(!P.length)return"";
+function conRep(ids){const P=S.p.filter(p=>ids.has((IX.hh[p.hh]||{}).ln)&&!p.death&&(p.con||[]).some(e=>e.k!=="msg"));if(!P.length)return"";
   const c={},why={};let asked=0;const add=(k,e)=>{c[k]=(c[k]||0)+1;for(const w of e.why||[])why[w]=(why[w]||0)+1;if(e.txt)why.other=(why.other||0)+1;};
   for(const p of P){const s=conState(p);if(p.con.some(e=>e.k==="cz"))asked++;
     if(s.stop)add(s.stop.grp?"Visits and group meetings stopped":"Home visits stopped, group meetings kept",s.stop);else if(s.cz==="n")add("Declined at the census",s.last);else if(s.cz==="c")add("Census only, no later contact",s.last);
@@ -3134,6 +3138,83 @@ function conCohort(hs){return hs.flatMap(h=>(IX.hhP[h.id]||[]).filter(p=>alive(p
    consent lines. The record is given its empty lists so that every screen can read it, and this tablet drops what it held about the person, except an open urgent referral. */
 function conStub(b){b.bp=[];b.glu=[];b.meds=[];b.htn={};b.dm={};b.age=b.age||0;b.sex=b.sex||"";
   for(const ty of ["v","ev","hv","ref"])for(let i=S[ty].length-1;i>=0;i--){const r=S[ty][i],k=rk(ty,r.id);if(r.p!==b.id||L.dirty[k])continue;if(ty==="ref"&&refOpen(r)&&r.urg<3)continue;SNAP.delete(k);delete L.meta[k];S[ty].splice(i,1);}}
+/* ---------- Phone number, and consent to receive messages (build 0.51) ----------
+   Asked of each adult who agrees to the census ("Yes"), and again at the first home visit of a person who has none on record.
+   Two separate answers: (1) a phone number, with the person's permission to record it, and whose phone it is;
+   (2) whether the person agrees to receive occasional messages from the project (text or recorded voice) and, if so,
+   whether the messages may mention blood pressure or sugar disease, or must stay general because others may read them.
+   The number is kept on the person's record as p.ph = {st:"own"|"sh"|"none"|"dec", n:"+233…", d, by}.
+   The message answer is a consent line in p.con: {k:"msg", a:"y"|"n", hl:"h"|"g", d, t, by}, so that its history is kept with the other consent answers.
+   Nothing is sent yet: this build only records the answers. A person who declined or stopped visits keeps no number on the
+   tablets of the Leader Neighbor and the Trainer, because the server sends them the name and consent lines only (server/update-0.47.sql).
+   window.PHASK=false turns the questions off (used by the training lessons written before this build). */
+const PHST={own:"Own phone",sh:"Shared phone (family or neighbour)",none:"No phone",dec:"Prefers not to give a number"};
+const MSGA={y:"Yes, send messages",n:"No messages"};
+const MSGH={h:"Messages may mention blood pressure or sugar",g:"Keep messages general"};
+const PHRULE={cc:"233",n:9,ex:"024 123 4567",txt:"A Ghana mobile number has 10 digits and starts with 0, for example 024 123 4567."};
+const phOn=()=>window.PHASK!==false;
+/* a number typed in any usual way (spaces, dashes, 0…, 233…, +233…) is kept as +233 and nine digits; anything else is refused */
+function phNorm(s){const t=String(s||"").replace(/[\s\-().]/g,"");if(!t)return null;const R=PHRULE;
+  let m=t.match(new RegExp("^\\+?"+R.cc+"(\\d{"+R.n+"})$"))||t.match(new RegExp("^0(\\d{"+R.n+"})$"));return m?"+"+R.cc+m[1]:null;}
+const phShow=n=>{if(!n)return"";const s=n.replace("+"+PHRULE.cc,"0");return s.slice(0,3)+" "+s.slice(3,6)+" "+s.slice(6);};
+function msgState(p){let m=null;for(const e of p.con||[])if(e.k==="msg")m=e;return m;}
+const phHas=p=>!!(p.ph&&p.ph.st);
+/* may the project send this person a message now? A number, a Yes to messages, and still in contact (not declined, not stopped) */
+function msgOk(p){const m=msgState(p),s=p.con?conState(p):null;return !!(p.ph&&p.ph.n&&m&&m.a==="y"&&alive(p)&&(!s||(s.contact&&!s.stop)));}
+const phTxt=p=>{if(!phHas(p))return"Not asked yet";const x=p.ph;return x.n?phShow(x.n)+" ("+(x.st==="sh"?"shared":"own")+")":PHST[x.st];};
+const msgTxt=p=>{const m=msgState(p);return !m?"Not asked yet":m.a==="y"?"Agreed"+(m.hl==="g"?", general wording only":", may mention blood pressure or sugar"):"Declined";};
+/* what is missing in one set of answers: {phs, phn, msg, mh} */
+function phMiss(a){if(!a.phs)return true;if(a.phs==="own"||a.phs==="sh"){if(!phNorm(a.phn))return true;if(!a.msg)return true;if(a.msg==="y"&&!a.mh)return true;}return false;}
+/* the questions. seg and inp build the controls for the form at hand (the census form and the visit form keep their answers differently) */
+function phQs(a,miss,seg2,inp){const num=a.phs==="own"||a.phs==="sh",bad=num&&a.phn&&!phNorm(a.phn);
+  let o='<h3>Phone number</h3>'+say("May we write down a phone number where the project can reach you? It is kept private, with your health record. You may say no.")+
+    q("The person's answer",seg2("phs",Object.entries(PHST),a.phs),miss(!a.phs),"Shared: a phone that a husband, wife, child or neighbour also uses.")+
+    (num?q("Phone number",inp("phn",a.phn||"",PHRULE.ex),miss(!phNorm(a.phn)),PHRULE.txt)+(bad?'<p class="small" style="color:#a33">This does not look like a Ghana mobile number. Read it back to the person and check it.</p>':""):"");
+  if(num){o+='<h3>Messages</h3>'+say("From time to time the project may send a short text or a recorded voice message to this phone, for example to remind you of something you agreed with your volunteer, or of a visit to the clinic. It is free to receive. You may ask us to stop at any time. Would you like to receive these messages?")+
+      q("The person's answer",seg2("msg",Object.entries(MSGA),a.msg),miss(!a.msg));
+    if(a.msg==="y")o+=(a.phs==="sh"?'<div class="note">This phone is shared. Others may read the messages.</div>':"")+
+      say("Other people sometimes read the messages on a phone. May the messages mention blood pressure or sugar disease, or should they be general, such as: \"Remember what you agreed with your neighbour\"?")+
+      q("The person's answer",seg2("mh",Object.entries(MSGH),a.mh),miss(!a.mh),"If the person is unsure, choose Keep messages general.");}
+  return o;}
+/* saving: the number on the person's record, and the message answer as a consent line (only when it has changed) */
+function phSave(p,a){if(!a||!a.phs)return;const num=a.phs==="own"||a.phs==="sh";
+  p.ph={st:a.phs,n:num?phNorm(a.phn):null,d:TODAY,by:UI.who};
+  const m=msgState(p),na=num?a.msg:"n",nh=na==="y"?a.mh:undefined;
+  if(num||m){if(!m||m.a!==na||(m.hl||null)!==(nh||null))conSet(p,Object.assign({k:"msg",a:na},nh?{hl:nh}:{}));}}
+/* the census: the questions inside the census form, kept on the adult's answers (path "ad.<i>.") */
+function phCensus(F,a){if(!phOn()||a.cz!=="y")return"";const P="ad."+F.i+".";
+  return '<div class="card" style="margin:12px 0">'+phQs(a,k=>F.tried&&k,(f,o,v)=>cseg(P+f,o,v),(f,v,ph)=>'<input data-ci="'+P+f+'" value="'+esc(v)+'" placeholder="'+esc(ph)+'" inputmode="tel" style="width:220px">')+"</div>";}
+const phCensusMiss=a=>phOn()&&a.cz==="y"&&phMiss(a);
+/* the first home visit: asked when the person agrees to visits or to group meetings and has no number on record */
+const phVisitNeed=(F,p)=>phOn()&&(F.cva==="y"||F.cva==="g")&&!phHas(p);
+function phVisit(F,p){if(!phOn()||!(F.cva==="y"||F.cva==="g"))return"";
+  if(phHas(p))return '<p class="small muted">Phone on record: '+esc(phTxt(p))+". Messages: "+esc(msgTxt(p))+". To change these, use Phone and messages on the person's page.</p>";
+  return phQs(F,k=>F.tried&&k,(f,o,v)=>seg(f,o,v),(f,v,ph)=>'<input data-cn="'+f+'" value="'+esc(v)+'" placeholder="'+esc(ph)+'" inputmode="tel" style="width:220px">');}
+/* the person's page: the answers on record, and a button to change them */
+const phMay=()=>["ln","lnt","prom","admin","clinic"].includes(me().role);
+function phCard(p){if(!alive(p)||!conContact(p))return"";
+  return '<div class="card"><div class="row"><h3 class="grow" style="margin:0">Phone and messages</h3>'+(phMay()?'<button data-act="phedit" data-id="'+p.id+'">'+(phHas(p)?"Change":"Ask now")+"</button>":"")+"</div>"+
+    "<p>Phone: <b>"+esc(phTxt(p))+"</b><br>Messages: <b>"+esc(msgTxt(p))+"</b>"+(p.ph&&p.ph.d?'<br><span class="small muted">Recorded '+fmtD(p.ph.d)+(IX.w[p.ph.by]?" by "+esc(IX.w[p.ph.by].name):"")+"</span>":"")+"</p></div>";}
+function vPh(){const F=UI.F,p=IX.p[F.pid];
+  return '<button class="link" data-act="cancel">‹ Cancel</button><h1>Phone and messages: '+esc(p.name)+'</h1><div class="card">'+
+    todo("Use this when the person gives a new number, has no phone any more, or changes the answer about messages. A person may stop the messages at any time.")+
+    phQs(F,k=>F.tried&&k,(f,o,v)=>seg(f,o,v),(f,v,ph)=>'<input data-cn="'+f+'" value="'+esc(v)+'" placeholder="'+esc(ph)+'" inputmode="tel" style="width:220px">')+
+    (F.tried&&phMiss(F)?'<div class="note bad">Please complete the items marked with *.</div>':"")+'<div class="row"><button class="pri tap" data-act="phsv">Save</button></div></div>';}
+document.addEventListener("click",e=>{const el=e.target.closest("button");if(!el)return;const A=el.dataset.act,d=el.dataset;
+  if(A==="phedit"){const p=IX.p[d.id],m=msgState(p);UI.pid=d.id;UI.F={pid:d.id,phs:null,phn:p.ph&&p.ph.n?phShow(p.ph.n):"",msg:null,mh:null,tried:false,_m:m};UI.mode="ph";return render();}
+  if(A==="phsv"){const F=UI.F;if(phMiss(F)){F.tried=true;UI.keep=true;return render();}const p=IX.p[F.pid];phSave(p,F);
+    UI.note=["Saved. Phone: "+phTxt(p)+". Messages: "+msgTxt(p)+".","good"];UI.F=null;UI.mode="person";return render();}});
+/* reports: how many people a message could reach */
+function phRep(ids){const P=S.p.filter(p=>ids.has((IX.hh[p.hh]||{}).ln)&&alive(p)&&conContact(p)&&(inCare(p)||atRisk(p)||phHas(p)));if(!P.length)return"";
+  const pat=P.filter(p=>inCare(p)),c=(L,f)=>L.filter(f).length,row=(t,f)=>"<tr><td>"+t+"</td><td class='n'>"+c(pat,f)+"</td><td class='n'>"+c(P,f)+"</td></tr>";
+  return '<div class="card"><h3>Phone numbers and messages</h3><p class="small muted">People still in contact with the project. Patients are those with hypertension or diabetes.</p>'+
+    tbl(["","Patients","All followed"],[row("Asked about a phone",phHas),row("Number recorded",p=>!!(p.ph&&p.ph.n)),row("of which a shared phone",p=>!!(p.ph&&p.ph.n&&p.ph.st==="sh")),row("No phone",p=>!!(p.ph&&p.ph.st==="none")),row("Preferred not to give a number",p=>!!(p.ph&&p.ph.st==="dec")),
+      row("Agreed to messages",msgOk),row("of which general wording only",p=>msgOk(p)&&msgState(p).hl==="g"),row("Declined messages",p=>{const m=msgState(p);return !!(m&&m.a==="n"&&p.ph&&p.ph.n);})])+"</div>";}
+/* example data: numbers and answers for most adults already followed, so that the person pages and the report have something to show */
+function phExample(){let i=0;for(const p of S.p){if(!alive(p)||!(inCare(p)||atRisk(p))||!conContact(p))continue;i++;const r=(i*37)%100,d=(p.bp[0]&&p.bp[0].d)||CFG.census||TODAY,by=(IX.hh[p.hh]||{}).ln;
+  if(r<9){p.ph={st:"none",n:null,d,by};continue;}if(r<13){p.ph={st:"dec",n:null,d,by};continue;}
+  const n="+233"+["24","54","55","20","50","27","57","26"][i%8]+String(1000000+((i*7919)%9000000)).slice(-7);p.ph={st:r<36?"sh":"own",n,d,by};
+  p.con=(p.con||[]).concat([{k:"msg",a:r<84?"y":"n",hl:r<84?(r<36||r%3===0?"g":"h"):undefined,d,by,t:2}].map(e=>{if(!e.hl)delete e.hl;return e;}));}}
 /* ---------- where visits are recorded (build 0.49) ----------
    A Leader Neighbor, Trainer or Promoter could enter visits without going to the household. To make that harder to do and easier to find:
    - while a visit form is open the tablet reads its location; the best reading is kept on the visit when it is saved (v.gps: lat, lon, acc);

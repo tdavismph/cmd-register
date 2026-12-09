@@ -41,8 +41,8 @@ function conLabel(p){const s=conState(p);
   if(s.cv==="l")return["Not now: ask again at the next contact",""];
   if(s.cv==="y")return["Agreed to visits","good"];return null;}
 const conChip=p=>{const l=p.con&&conLabel(p);return l?chip(l):"";};
-function conHist(p){if(!(p.con||[]).length)return"";const K={cz:"Census",cv:"First home visit",stop:"Visits stopped",res:"Visits resumed"};
-  return '<div class="card"><h3>Consent record</h3>'+tbl(["Date","Step","Answer","Reasons","By"],p.con.map(e=>"<tr><td>"+fmtD(e.d)+"</td><td>"+K[e.k]+"</td><td>"+esc(e.k==="cz"?CONCZ[e.a]:e.k==="cv"?CONCV[e.a]:e.k==="stop"?(e.grp?"Home visits and group meetings":"Home visits only"):CONRES[e.how]||"")+"</td><td>"+esc(conWhyTxt(e))+"</td><td>"+esc((IX.w[e.by]||{}).name||"")+"</td></tr>"))+"</div>";}
+function conHist(p){if(!(p.con||[]).length)return"";const K={cz:"Census",cv:"First home visit",stop:"Visits stopped",res:"Visits resumed",msg:"Messages"};
+  return '<div class="card"><h3>Consent record</h3>'+tbl(["Date","Step","Answer","Reasons","By"],p.con.map(e=>"<tr><td>"+fmtD(e.d)+"</td><td>"+K[e.k]+"</td><td>"+esc(e.k==="cz"?CONCZ[e.a]:e.k==="cv"?CONCV[e.a]:e.k==="stop"?(e.grp?"Home visits and group meetings":"Home visits only"):e.k==="msg"?(e.a==="y"?"Agreed"+(e.hl==="g"?", general wording only":", may mention blood pressure or sugar"):"Declined"):CONRES[e.how]||"")+"</td><td>"+esc(conWhyTxt(e))+"</td><td>"+esc((IX.w[e.by]||{}).name||"")+"</td></tr>"))+"</div>";}
 /* what a Leader Neighbor or a Trainer sees for a person who declined or stopped: the name and the consent status only */
 function conCard(p){const re=conReask(p),urg=openRef(p).filter(r=>r.urg<3);
   return '<div class="card"><div class="row"><div class="grow"><h2>'+esc(p.name)+'</h2></div><button data-pid="'+p.id+'">Consent record</button></div><div class="row">'+conChip(p)+"</div>"+
@@ -64,6 +64,7 @@ function conVisitCard(F,p){const a=F.cva,miss=F.tried&&!a;
     (a==="g"||a==="n"?q("Reasons, if the person gives any",multi("cvwhy",Object.keys(CONWHY),F.cvwhy,true,false,k=>esc(CONWHY[k])))+q("Other reason, in the person's words",'<input data-cn="cvtxt" value="'+esc(F.cvtxt||"")+'" placeholder="Optional">'):"")+
     (a==="g"||a==="n"?todo("Thank the person. Say that they may change their mind at any time by telling you or the clinic. Do not ask again for 12 months unless they ask."):"")+
     (a==="l"?todo("Thank the person. You will be reminded to ask again at the next visit that falls due."):"")+
+    phVisit(F,p)+(F.tried&&a&&phVisitNeed(F,p)&&phMiss(F)?'<div class="note bad">Please complete the phone and message items marked with *.</div>':"")+
     (miss?'<div class="note bad">Please record the answer.</div>':"")+
     '<div class="row"><button class="pri tap" data-act="consave">'+(a==="y"?"Continue to the visit":"Save")+"</button></div>"+
     '<p class="small muted">If the person has a warning sign now (chest pain, weakness on one side, a drooping face, trouble speaking), do not wait for this question.</p><div class="row"><button data-act="conskip">A warning sign needs attention now: go to the visit</button></div></div>';
@@ -87,12 +88,12 @@ document.addEventListener("click",e=>{const el=e.target.closest("button");if(!el
     UI.note=[F.kind==="stop"?"Recorded. "+p.name+" will not be visited"+(F.scope==="a"?", and is no longer invited to group meetings.":", and is still invited to group meetings."):"Recorded. "+p.name+" is on the list of visits again."+(live()&&p.wh?" The health record returns to this tablet at the next connection.":""),"good"];
     if(F.kind!=="stop"&&p.wh&&!live())delete p.wh;UI.F=null;UI.mode=conHide(p)?"hh":"person";UI.hh=p.hh;return render();}
   if(A==="conskip"){F.cvAsk=false;UI.keep=false;return render();}
-  if(A==="consave"){if(!F.cva){F.tried=true;UI.keep=true;return render();}const p=IX.p[F.pid];
+  if(A==="consave"){if(!F.cva||(phVisitNeed(F,IX.p[F.pid])&&phMiss(F))){F.tried=true;UI.keep=true;return render();}const p=IX.p[F.pid];if(phVisitNeed(F,p))phSave(p,F);
     conSet(p,Object.assign({k:"cv",a:F.cva},F.cva==="g"||F.cva==="n"?{why:F.cvwhy.slice(),txt:(F.cvtxt||"").trim()}:{}));
     if(F.cva==="y"){F.cvAsk=false;F.tried=false;return render();}
     UI.note=[F.cva==="l"?"Recorded. You will be reminded to ask "+p.name+" again at the next visit.":"Recorded. "+p.name+" will not be visited"+(F.cva==="g"?", and is invited to group meetings.":"."),"good"];UI.F=null;UI.mode="hh";UI.hh=p.hh;return render();}});
 /* reports: answers at the two steps, visits stopped, and the reasons given */
-function conRep(ids){const P=S.p.filter(p=>ids.has((IX.hh[p.hh]||{}).ln)&&!p.death&&(p.con||[]).length);if(!P.length)return"";
+function conRep(ids){const P=S.p.filter(p=>ids.has((IX.hh[p.hh]||{}).ln)&&!p.death&&(p.con||[]).some(e=>e.k!=="msg"));if(!P.length)return"";
   const c={},why={};let asked=0;const add=(k,e)=>{c[k]=(c[k]||0)+1;for(const w of e.why||[])why[w]=(why[w]||0)+1;if(e.txt)why.other=(why.other||0)+1;};
   for(const p of P){const s=conState(p);if(p.con.some(e=>e.k==="cz"))asked++;
     if(s.stop)add(s.stop.grp?"Visits and group meetings stopped":"Home visits stopped, group meetings kept",s.stop);else if(s.cz==="n")add("Declined at the census",s.last);else if(s.cz==="c")add("Census only, no later contact",s.last);
