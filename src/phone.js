@@ -11,6 +11,8 @@
 const PHST={own:"Own phone",sh:"Shared phone (family or neighbour)",none:"No phone",dec:"Prefers not to give a number"};
 const MSGA={y:"Yes, send messages",n:"No messages"};
 const MSGH={h:"Messages may mention blood pressure or sugar",g:"Keep messages general"};
+const PHPREF={t:"Text message",v:"Phone call",e:"Either"};   // build 0.52: how the person prefers to be contacted, and in which language
+const PHLANG=["English","Twi","Ga","Ewe","Hausa","Other"];
 const PHRULE={cc:"233",n:9,ex:"024 123 4567",txt:"A Ghana mobile number has 10 digits and starts with 0, for example 024 123 4567."};
 const phOn=()=>window.PHASK!==false;
 /* a number typed in any usual way (spaces, dashes, 0…, 233…, +233…) is kept as +233 and nine digits; anything else is refused */
@@ -21,15 +23,16 @@ function msgState(p){let m=null;for(const e of p.con||[])if(e.k==="msg")m=e;retu
 const phHas=p=>!!(p.ph&&p.ph.st);
 /* may the project send this person a message now? A number, a Yes to messages, and still in contact (not declined, not stopped) */
 function msgOk(p){const m=msgState(p),s=p.con?conState(p):null;return !!(p.ph&&p.ph.n&&m&&m.a==="y"&&alive(p)&&(!s||(s.contact&&!s.stop)));}
-const phTxt=p=>{if(!phHas(p))return"Not asked yet";const x=p.ph;return x.n?phShow(x.n)+" ("+(x.st==="sh"?"shared":"own")+")":PHST[x.st];};
+const phTxt=p=>{if(!phHas(p))return"Not asked yet";const x=p.ph;return x.n?phShow(x.n)+" ("+(x.st==="sh"?"shared":"own")+(x.pref?", prefers "+PHPREF[x.pref].toLowerCase():"")+(x.lang?", "+x.lang:"")+")":PHST[x.st];};
 const msgTxt=p=>{const m=msgState(p);return !m?"Not asked yet":m.a==="y"?"Agreed"+(m.hl==="g"?", general wording only":", may mention blood pressure or sugar"):"Declined";};
 /* what is missing in one set of answers: {phs, phn, msg, mh} */
-function phMiss(a){if(!a.phs)return true;if(a.phs==="own"||a.phs==="sh"){if(!phNorm(a.phn))return true;if(!a.msg)return true;if(a.msg==="y"&&!a.mh)return true;}return false;}
+function phMiss(a){if(!a.phs)return true;if(a.phs==="own"||a.phs==="sh"){if(!phNorm(a.phn))return true;if(!a.pref||!a.plang)return true;if(!a.msg)return true;if(a.msg==="y"&&!a.mh)return true;}return false;}
 /* the questions. seg and inp build the controls for the form at hand (the census form and the visit form keep their answers differently) */
 function phQs(a,miss,seg2,inp){const num=a.phs==="own"||a.phs==="sh",bad=num&&a.phn&&!phNorm(a.phn);
   let o='<h3>Phone number</h3>'+say("May we write down a phone number where the project can reach you? It is kept private, with your health record. You may say no.")+
     q("The person's answer",seg2("phs",Object.entries(PHST),a.phs),miss(!a.phs),"Shared: a phone that a husband, wife, child or neighbour also uses.")+
     (num?q("Phone number",inp("phn",a.phn||"",PHRULE.ex),miss(!phNorm(a.phn)),PHRULE.txt)+(bad?'<p class="small" style="color:#a33">This does not look like a Ghana mobile number. Read it back to the person and check it.</p>':""):"");
+  if(num)o+=q("How does the person prefer to be contacted?",seg2("pref",Object.entries(PHPREF),a.pref),miss(!a.pref))+q("Language for calls and messages",seg2("plang",PHLANG.map(x=>[x,x]),a.plang),miss(!a.plang));
   if(num){o+='<h3>Messages</h3>'+say("From time to time the project may send a short text or a recorded voice message to this phone, for example to remind you of something you agreed with your volunteer, or of a visit to the clinic. It is free to receive. You may ask us to stop at any time. Would you like to receive these messages?")+
       q("The person's answer",seg2("msg",Object.entries(MSGA),a.msg),miss(!a.msg));
     if(a.msg==="y")o+=(a.phs==="sh"?'<div class="note">This phone is shared. Others may read the messages.</div>':"")+
@@ -38,7 +41,7 @@ function phQs(a,miss,seg2,inp){const num=a.phs==="own"||a.phs==="sh",bad=num&&a.
   return o;}
 /* saving: the number on the person's record, and the message answer as a consent line (only when it has changed) */
 function phSave(p,a){if(!a||!a.phs)return;const num=a.phs==="own"||a.phs==="sh";
-  p.ph={st:a.phs,n:num?phNorm(a.phn):null,d:TODAY,by:UI.who};
+  p.ph=Object.assign({st:a.phs,n:num?phNorm(a.phn):null,d:TODAY,by:UI.who},num?{pref:a.pref,lang:a.plang}:{});
   const m=msgState(p),na=num?a.msg:"n",nh=na==="y"?a.mh:undefined;
   if(num||m){if(!m||m.a!==na||(m.hl||null)!==(nh||null))conSet(p,Object.assign({k:"msg",a:na},nh?{hl:nh}:{}));}}
 /* the census: the questions inside the census form, kept on the adult's answers (path "ad.<i>.") */
@@ -61,7 +64,7 @@ function vPh(){const F=UI.F,p=IX.p[F.pid];
     phQs(F,k=>F.tried&&k,(f,o,v)=>seg(f,o,v),(f,v,ph)=>'<input data-cn="'+f+'" value="'+esc(v)+'" placeholder="'+esc(ph)+'" inputmode="tel" style="width:220px">')+
     (F.tried&&phMiss(F)?'<div class="note bad">Please complete the items marked with *.</div>':"")+'<div class="row"><button class="pri tap" data-act="phsv">Save</button></div></div>';}
 document.addEventListener("click",e=>{const el=e.target.closest("button");if(!el)return;const A=el.dataset.act,d=el.dataset;
-  if(A==="phedit"){const p=IX.p[d.id],m=msgState(p);UI.pid=d.id;UI.F={pid:d.id,phs:null,phn:p.ph&&p.ph.n?phShow(p.ph.n):"",msg:null,mh:null,tried:false,_m:m};UI.mode="ph";return render();}
+  if(A==="phedit"){const p=IX.p[d.id],m=msgState(p);UI.pid=d.id;UI.F={pid:d.id,phs:null,phn:p.ph&&p.ph.n?phShow(p.ph.n):"",pref:null,plang:null,msg:null,mh:null,tried:false};UI.mode="ph";return render();}
   if(A==="phsv"){const F=UI.F;if(phMiss(F)){F.tried=true;UI.keep=true;return render();}const p=IX.p[F.pid];phSave(p,F);
     UI.note=["Saved. Phone: "+phTxt(p)+". Messages: "+msgTxt(p)+".","good"];UI.F=null;UI.mode="person";return render();}});
 /* reports: how many people a message could reach */
@@ -73,5 +76,5 @@ function phRep(ids){const P=S.p.filter(p=>ids.has((IX.hh[p.hh]||{}).ln)&&alive(p
 /* example data: numbers and answers for most adults already followed, so that the person pages and the report have something to show */
 function phExample(){let i=0;for(const p of S.p){if(!alive(p)||!(inCare(p)||atRisk(p))||!conContact(p))continue;i++;const r=(i*37)%100,d=(p.bp[0]&&p.bp[0].d)||CFG.census||TODAY,by=(IX.hh[p.hh]||{}).ln;
   if(r<9){p.ph={st:"none",n:null,d,by};continue;}if(r<13){p.ph={st:"dec",n:null,d,by};continue;}
-  const n="+233"+["24","54","55","20","50","27","57","26"][i%8]+String(1000000+((i*7919)%9000000)).slice(-7);p.ph={st:r<36?"sh":"own",n,d,by};
+  const n="+233"+["24","54","55","20","50","27","57","26"][i%8]+String(1000000+((i*7919)%9000000)).slice(-7);p.ph={st:r<36?"sh":"own",n,d,by,pref:["t","v","e"][i%3],lang:PHLANG[[0,1,1,1,2,3,4][i%7]]};
   p.con=(p.con||[]).concat([{k:"msg",a:r<84?"y":"n",hl:r<84?(r<36||r%3===0?"g":"h"):undefined,d,by,t:2}].map(e=>{if(!e.hl)delete e.hl;return e;}));}}

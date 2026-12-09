@@ -379,6 +379,6 @@ function build(){
   {const A=rng(1130);for(const g of GM())if(!g.who){const co=(IX.lnH[g.ln]||[]).filter(hhMonthly).flatMap(h=>IX.hhP[h.id].filter(p=>alive(p)&&(inCare(p)||atRisk(p)))).map(p=>({n:p.name,k:A()})).sort((x,y)=>x.k-y.k);g.who=co.slice(0,Math.min(g.att,co.length)).map(x=>x.n);g.att=g.who.length;if(g.m===CUR)g.cohort=co.length;}
    for(const t of S.w.filter(w=>w.role==="lnt")){const L=S.w.filter(w=>w.role==="ln"&&w.lnt===t.id);for(let m=0;m<=CUR;m++)for(const day of[4,18]){const d=addD(mStart(m),day);if(d>TODAY||!L.length)continue;
      S.gm.push({id:"cg_"+t.id+"_"+m+"_"+day,kind:"cg",ln:t.id,m,d,who:L.filter(()=>A()<.88).map(l=>l.id),of:L.length,refs:A()<.9?"y":"n",by:t.id});}}}
-  index();conExample();phExample();locExample();
+  index();conExample();phExample();msgExample();locExample();
   if(!GM().some(g=>g.ln==="l20"&&g.m===CUR)){index();const n=IX.lnH.l20.flatMap(h=>IX.hhP[h.id]).filter(p=>alive(p)&&(inCare(p)||atRisk(p))).length;S.gm.push({id:uid("g"),ln:"l20",m:CUR,d:addD(mStart(CUR),6),lesson:CUR,att:Math.max(2,n-2),cohort:n});}
 }

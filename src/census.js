@@ -33,7 +33,7 @@ function czLocate(o){if(!navigator.geolocation){o.gpsMsg="This tablet cannot giv
 
 /* the form */
 const czAdult=()=>({name:"",sex:null,age:"",here:null});
-const czAns=a=>Object.assign(a,{phs:null,phn:"",msg:null,mh:null,cz:null,czwhy:[],cztxt:"",dxH:null,rxH:null,dxD:null,rxD:null,st:null,mi:null,preg:null,fam:null,prev:null,r:[["",""],["",""],["",""]],nobp:false,warn:[],ht:"",waist:""});
+const czAns=a=>Object.assign(a,{phs:null,phn:"",pref:null,plang:null,msg:null,mh:null,cz:null,czwhy:[],cztxt:"",dxH:null,rxH:null,dxD:null,rxD:null,st:null,mi:null,preg:null,fam:null,prev:null,r:[["",""],["",""],["",""]],nobp:false,warn:[],ht:"",waist:""});
 function czStart(h){const F={cz:1,step:"arrive",hist:[],hid:h?h.id:null,gps:h?h.cen.gps:null,gpsMsg:"",lm:h?h.cen.lm||"":"",out:null,cbTime:h?h.cen.cbTime||"":"",lang:h?h.cen.lang||"":"",head:"",ph:h?h.cen.ph||"":"",nhis:null,kids:"",ad:[czAdult()],i:0,sub:"hx",tried:false};UI.F=F;UI.mode="cz";}
 function czReturn(h){const F={cz:1,step:"person",hist:[],hid:h.id,revisit:true,ad:czPend(h).map(p=>czAns({pid:p.id,name:p.name,sex:p.sex,age:p.age,here:null})),i:0,sub:"here",tried:false};UI.F=F;UI.mode="cz";}
 const czFull=a=>+a.age>=CZ.full||a.dxH==="y"||a.dxD==="y"||a.preg==="y";   // build 0.48: a pregnant woman is measured whatever her age
