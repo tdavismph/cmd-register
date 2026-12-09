@@ -18,7 +18,7 @@
    My introduction: each Trainer, Promoter and nurse records a short spoken introduction, kept for automated voice calls later. */
 const MSG0={on:false,rep:false,ab:false,abFrom:null};
 const msgCfg=()=>CFG.msg||(CFG.msg=Object.assign({},MSG0));
-const msgOn=()=>!!msgCfg().on;
+const msgOn=()=>!!msgCfg().on&&CFG.phone!==false;
 const MSGROLE=["lnt","prom","clinic"];
 const MSGK={rr:"Referral reminder",rc:"Referral check-in",rv:"Review or refill reminder",rk:"Re-check notice",st:"Medicine back in stock"};
 /* the half a household falls in for the comparison: fixed by its id, so it never changes */
@@ -80,8 +80,8 @@ document.addEventListener("click",e=>{const el=e.target.closest("[data-mx]");if(
   if(d.mx==="how"){F.how=d.v;F.sent=F.dialled=false;UI.keep=true;return render();}
   if(d.mx==="skip"){if(!confirm("Skip this message? It will not come back on the list."))return;msgLog(it.p,it,"skip");UI.mx={};UI.note=["Skipped.",""];return render();}
   if(d.mx==="send"){const b=$("#mxbody").value.trim();if(!b)return;F.body=b;F.sent=true;const done=!(it.k==="rc"&&msgCfg().rep);msgLog(it.p,it,"text",done?"sent":"waiting");
-    if(done){UI.mx={};UI.note=["Recorded as sent to "+it.p.name+".","good"];}UI.keep=true;render();location.href="sms:"+it.p.ph.n+"?body="+encodeURIComponent(b);return;}
-  if(d.mx==="dial"){F.dialled=true;setTimeout(()=>{UI.keep=true;render();},300);return;}
+    if(done){UI.mx={};UI.note=["Recorded as sent to "+it.p.name+".","good"];}UI.keep=true;render();if(!window.SMSSIM)location.href="sms:"+it.p.ph.n+"?body="+encodeURIComponent(b);return;}   // SMSSIM: the training copy opens no messages app
+  if(d.mx==="dial"){if(window.SMSSIM)e.preventDefault();F.dialled=true;setTimeout(()=>{UI.keep=true;render();},300);return;}
   if(d.mx==="res"){msgLog(it.p,it,"call",d.v);UI.mx={};UI.note=["Recorded.","good"];return render();}
   if(d.mx==="ans"){const p=it.p,last=(p.ml||[]).slice(-1)[0];
     if(d.v==="went"||d.v==="not"){const e={d:TODAY,t:Date.now(),by:UI.who,st:d.v,why:[],act:null,note:F.how==="text"?"Answer by text message ("+(d.v==="went"?"1":"2")+")":"Answer by phone"};it.r.fu=(it.r.fu||[]).concat([e]);}
@@ -96,11 +96,14 @@ document.addEventListener("click",e=>{const el=e.target.closest("[data-mxw]");if
   e0.res=v;if(v!=="none")r.fu=(r.fu||[]).concat([{d:TODAY,t:Date.now(),by:UI.who,st:v,why:[],act:null,note:"Answer by text message ("+(v==="went"?"1":"2")+")"}]);UI.note=["Recorded.","good"];UI.keep=true;render();});
 /* Settings (Administrator) */
 function msgSettings(){const c=msgCfg(),sw=(k,on)=>'<div class="seg"><button data-mxs="'+k+'" data-v="1" class="'+(on?"on":"")+'">On</button><button data-mxs="'+k+'" data-v="0" class="'+(on?"":"on")+'">Off</button></div>';
-  let o="<div class='card'><h3>Messages to patients</h3>"+'<div class="q"><label class="t">Messages enabled '+inf("Messages enabled","When this is on, the Leader Neighbor Trainers, the Promoters and clinic staff each get a Messages tab listing the texts and calls that are due: reminders and check-ins about referrals not yet seen at the clinic, review reminders, re-check notices and medicine back in stock.","Messages go only to people who gave a number and agreed to receive messages, at most two in 7 days, never between 8 pm and 7 am. Each is sent from the sender's own phone: the Register fills in the number and the words.")+"</label>"+sw("on",c.on)+"</div>";
+  let o="<div class='card'><h3>Phone numbers and messages</h3>"+'<div class="q"><label class="t">Ask for phone numbers '+inf("Ask for phone numbers","On: at the census and at the first home visit, each adult who agrees is asked, with permission, for a phone number and whose phone it is. The person's page shows it, and Reports counts the numbers recorded.","Off: no phone questions anywhere, and Messages is off too. Numbers already recorded are kept, but not shown. Some countries may choose not to collect phone numbers.")+"</label>"+sw("phone",CFG.phone!==false)+"</div>";
+  if(CFG.phone===false)return o+"</div>";
+  o+='<div class="q"><label class="t">Messages enabled '+inf("Messages enabled","When this is on, the Leader Neighbor Trainers, the Promoters and clinic staff each get a Messages tab listing the texts and calls that are due: reminders and check-ins about referrals not yet seen at the clinic, review reminders, re-check notices and medicine back in stock. The phone question also asks whether the person agrees to receive messages, how they prefer to be contacted and in which language.","Messages go only to people who gave a number and agreed to receive messages, at most two in 7 days, never between 8 pm and 7 am. Each is sent from the sender's own phone: the Register fills in the number and the words.","Off: no Messages tab, and the phone question asks only for the number. Turn this on before the census if the programme may use messages, so that people are asked. People asked while it was off can be asked with Phone and messages on their page.")+"</label>"+sw("on",c.on)+"</div>";
   if(c.on){o+='<div class="q"><label class="t">Ask people to answer referral check-ins (1 = went, 2 = not yet) '+inf("Answers to check-ins","When this is on, the check-in about a referral ends with: Reply 1 if you went, 2 if not yet. The sender records the answer with one tap, and it becomes a follow-up entry on the referral.","When it is off, the check-in is only a reminder that the clinic is still expecting the person. On a call, the sender always asks and records the answer.","A reply costs the person one ordinary text message.")+"</label>"+sw("rep",c.rep)+"</div>"+
       '<div class="q"><label class="t">Compare: messages to half the households (A/B test) '+inf("A/B test","When this is on, the households are split into two halves by a fixed rule on the household number, so each stays in the same half for the whole period, and family members are always in the same half. Only one half receives messages.","Reports then compares the halves on what the clinic records: the share of referrals seen at the clinic, and how fast; and reviews attended. The answers to check-ins are not used for the comparison, because only one half can give them.","About 150 referrals in each half are needed to detect a rise from 60% to 75% seen. If the results may be published, ethics approval is needed first.")+"</label>"+sw("ab",c.ab)+(c.ab&&c.abFrom?"<p class='small muted'>Comparing since "+fmtD(c.abFrom)+".</p>":"")+"</div>";}
   return o+"</div>";}
 document.addEventListener("click",e=>{const el=e.target.closest("[data-mxs]");if(!el||me().role!=="admin")return;const c=msgCfg(),k=el.dataset.mxs,v=el.dataset.v==="1";
+  if(k==="phone"){CFG.phone=v;UI.keep=true;return render();}
   if(k==="ab"&&v&&!c.ab)c.abFrom=TODAY;c[k]=v;UI.keep=true;render();});
 /* Reports: what was sent, and the A/B comparison */
 function msgRep(ids){if(!msgOn())return"";const P=S.p.filter(p=>ids.has((IX.hh[p.hh]||{}).ln)),M=P.flatMap(p=>(p.ml||[]).map(e=>Object.assign({p},e)));
