@@ -80,3 +80,14 @@ function phExample(){let i=0;for(const p of S.p){if(!alive(p)||!(inCare(p)||atRi
   if(r<9){p.ph={st:"none",n:null,d,by};continue;}if(r<13){p.ph={st:"dec",n:null,d,by};continue;}
   const n="+233"+["24","54","55","20","50","27","57","26"][i%8]+String(1000000+((i*7919)%9000000)).slice(-7);p.ph={st:r<36?"sh":"own",n,d,by,pref:["t","v","e"][i%3],lang:PHLANG[[0,1,1,1,2,3,4][i%7]]};
   p.con=(p.con||[]).concat([{k:"msg",a:r<84?"y":"n",hl:r<84?(r<36||r%3===0?"g":"h"):undefined,d,by,t:2}].map(e=>{if(!e.hl)delete e.hl;return e;}));}}
+/* build 0.54: catching up. A person who gave a number while Messages was off was never asked about messages. Once Messages is on, the next
+   home visit (not an emergency) shows a short card asking it. The answers are optional: left empty, the card comes back at the next visit. */
+const phCatch=p=>phOn()&&phMsgQ()&&!!(p.ph&&p.ph.n)&&!msgState(p)&&conContact(p)&&alive(p);
+function phCatchCard(F,p){if(!phCatch(p))return"";const pr=!p.ph.pref,lg=!p.ph.lang;
+  return '<div class="card"><h3>Messages: not asked yet</h3><p class="small muted">'+esc(p.name)+' gave a phone number before the project began sending messages, so was never asked about them. Ask now. If there is no time today, leave these empty: they will come back at the next visit.</p>'+
+    say("From time to time the project may send a short text or a recorded voice message to your phone, for example to remind you of something you agreed with me, or of a visit to the clinic. It is free to receive. You may ask us to stop at any time. Would you like to receive these messages?")+
+    q("The person's answer",seg("msg",Object.entries(MSGA),F.msg))+
+    (F.msg==="y"?(p.ph.st==="sh"?'<div class="note">This phone is shared. Others may read the messages.</div>':"")+say("Other people sometimes read the messages on a phone. May the messages mention blood pressure or sugar disease, or should they be general?")+q("The person's answer",seg("mh",Object.entries(MSGH),F.mh),F.tried&&!F.mh,"If the person is unsure, choose Keep messages general."):"")+
+    (F.msg&&pr?q("How does the person prefer to be contacted?",seg("pref",Object.entries(PHPREF),F.pref)):"")+(F.msg&&lg?q("Language for calls and messages",seg("plang",PHLANG.map(x=>[x,x]),F.plang)):"")+"</div>";}
+function phCatchSave(F,p){if(!phCatch(p)||!F.msg||(F.msg==="y"&&!F.mh))return;if(F.pref&&!p.ph.pref)p.ph.pref=F.pref;if(F.plang&&!p.ph.lang)p.ph.lang=F.plang;
+  conSet(p,Object.assign({k:"msg",a:F.msg},F.msg==="y"?{hl:F.mh}:{}));}
