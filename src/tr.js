@@ -17,9 +17,10 @@ const trCan=()=>{const w=typeof me==="function"?me():null;return !!w&&(w.role===
 const trStrings=()=>{const out=[],seen=new Set(),K=["Page title","Question to ask","Message","Small action"];
   for(const k of trPageKeys()){const P=PAGES[k];if(!P)continue;[[P[1],0],[P[2],1],...P[3].map(m=>[m,2]),...P[4].map(c=>[c,3])].forEach(([t,kind])=>{if(!seen.has(t)){seen.add(t);out.push({s:t,pg:k,kind:K[kind]});}});}
   if(typeof pzList==="function")for(const z of pzList())[[z.q,"Pulse survey question"],...z.opts.map(t=>[t,"Pulse survey answer"])].forEach(([t,kind])=>{if(!seen.has(t)){seen.add(t);out.push({s:t,pg:"_pulse",kind});}});
+  if(typeof PLTR!=="undefined")for(const [t,kind] of PLTR)if(!seen.has(t)){seen.add(t);out.push({s:t,pg:"_plan",kind});}
   return out;};
-const trPageKeys=()=>{const o=typeof PORDER!=="undefined"?PORDER.slice():[];for(const k in PAGES)if(!o.includes(k))o.push(k);if(typeof pzList==="function"&&pzList().length)o.push("_pulse");return o;};
-const trPgName=k=>k==="_pulse"?"Pulse survey questions":PAGES[k][1];
+const trPageKeys=()=>{const o=typeof PORDER!=="undefined"?PORDER.slice():[];for(const k in PAGES)if(!o.includes(k))o.push(k);if(typeof PLTR!=="undefined")o.push("_plan");if(typeof pzList==="function"&&pzList().length)o.push("_pulse");return o;};
+const trPgName=k=>k==="_pulse"?"Pulse survey questions":k==="_plan"?"Routine for the medicine, blood pressure chart, line about the area":PAGES[k][1];
 const trCount=l=>trStrings().filter(x=>trText(l,x.s)).length;
 let PLANG="en";try{const x=localStorage.getItem("cmd_plang");if(x&&PLANGS.some(l=>l[0]===x))PLANG=x;}catch(e){}
 const plang=()=>PLANG!=="en"&&(trOn(PLANG)||trCan())?PLANG:"en";
