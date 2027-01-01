@@ -276,7 +276,7 @@ A project set up before build 0.18 needs [`server/update-0.18.sql`](server/updat
 
 ### Keeping the database awake
 
-Supabase pauses a Free Plan project after about 7 days without database activity. The workflow in `.github/workflows/keepalive.yml` calls the small `cmd_ping` function every 3 days, using the address and key in `src/live.js`. Run it by hand from the Actions tab (Keep the database awake, then Run workflow). GitHub turns off scheduled workflows in a repository with no commits for 60 days and sends an email first; turning it back on is one click. A paid Supabase plan is never paused and also has daily backups.
+Supabase pauses a Free Plan project after about 7 days without database activity. The workflow in `.github/workflows/keepalive.yml` calls the small `cmd_ping` function every day, using the address and key in `src/live.js`. Run it by hand from the Actions tab (Keep the database awake, then Run workflow). GitHub turns off scheduled workflows in a public repository after 60 days without activity. A second workflow, `.github/workflows/keepalive-guard.yml`, prevents this: once a week it tells GitHub to keep both workflows on and, if nobody has changed the repository for 45 days, it saves the date in `.github/last-active.txt`, which counts as activity. It does not call the database. GitHub sends an email if it fails. A paid Supabase plan is never paused and also has daily backups.
 
 ## Files
 

@@ -1,0 +1,46 @@
+# GitHub turns off scheduled workflows in a public repository after 60 days without activity there. That would stop
+# "Keep the database awake" (keepalive.yml), and Supabase would then pause the database. Once a week this workflow
+#   1. tells GitHub again that both workflows are to stay on, and
+#   2. if nobody has changed the repository for 45 days, saves today's date in .github/last-active.txt, which counts as activity.
+# It never calls the database. If a step fails, GitHub sends an email. Run it by hand from the Actions tab with "Run workflow".
+name: Keep the scheduled jobs on
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Save the date if the last change is at least this many days old (0 saves it now)"
+        default: "45"
+permissions:
+  actions: write
+  contents: write
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep the workflows on
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          for w in keepalive.yml keepalive-guard.yml; do
+            gh api -X PUT "repos/$R/actions/workflows/$w/enable"
+            echo "$w: $(gh api "repos/$R/actions/workflows/$w" --jq .state)"
+          done
+      - name: Save the date if the repository has been still for a long time
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          DAYS: ${{ inputs.days || '45' }}
+        run: |
+          case "$DAYS" in ''|*[!0-9]*) echo "days must be a whole number"; exit 1;; esac
+          last=$(gh api "repos/$R/commits?per_page=1" --jq '.[0].commit.committer.date')
+          age=$(( ($(date +%s) - $(date -d "$last" +%s)) / 86400 ))
+          echo "Last change: $last, $age days ago."
+          if [ "$age" -lt "$DAYS" ]; then echo "Nothing to do."; exit 0; fi
+          f=.github/last-active.txt
+          sha=$(gh api "repos/$R/contents/$f" --jq .sha 2>/dev/null) || sha=""
+          gh api -X PUT "repos/$R/contents/$f" -f message="Keep the scheduled jobs on: no change for $age days" \
+            -f content="$(date -u +%FT%TZ | base64 -w0)" ${sha:+-f sha="$sha"} --jq .commit.sha
