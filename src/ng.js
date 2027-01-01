@@ -3,7 +3,7 @@
    A Care Group area is the set of Neighbor Groups served by one Leader Neighbor Trainer.
    The Administrator has the app propose the Neighbor Groups from the census locations (balanced by adults aged 35 or older,
    or by households), fixes them, groups them into Care Group areas, fixes those, and then records each group's Leader Neighbor.
-   A fixed step can be changed only after the Administrator enters the sign-in PIN again; each change is logged.
+   A fixed step can be changed only after the Administrator enters the password (or PIN) used to sign in again; each change is logged.
    Outlines are kept in the plan, in units of 0.00001 degree from PLAN.o, so that a tablet holding only its own households can still draw them. */
 const NGCOL=[["#0072B2","Blue"],["#D55E00","Red-orange"],["#009E73","Green"],["#CC79A7","Pink"],["#E69F00","Orange"],["#56B4E9","Sky blue"],["#7B3FA0","Purple"],["#222222","Black"]];
 const NGNEAR=60;   // a new house this close (about metres) to a group's outline is taken to belong to it
@@ -206,7 +206,7 @@ function vNG(){const U=UI.ng=UI.ng||{sel:new Set(),col:0},adm=me().role==="admin
   if(!MAPS.cur){if(MAPS.err)return o+'<div class="note bad">The map could not be loaded. Connect to the internet once and open this page again.</div>';mapLoad(()=>{if(UI.tab==="ngs"&&!UI.mode)render();});return o+'<div class="note">Loading the map…</div>';}
   const hs=ngHhs(),noLoc=S.hh.filter(h=>h.cen&&h.cen.st==="done"&&!h.cen.gps).length,mem=ngMem(),lnN=S.w.filter(w=>w.role==="ln"&&w.active!==false).length,T=ngLnts();
   const when=f=>f?" on "+fmtD(iso(new Date(f.t)))+" by "+esc(f.by):"";
-  const unlock=what=>U.unlock===what?'<div class="q"><label class="t" for="ng_pw">'+(live()?"Enter your sign-in PIN to make changes":"Enter the password to make changes (in example mode, type: example)")+'</label><div class="row"><input id="ng_pw" type="password" autocomplete="off" style="width:200px"><button class="pri" data-act="ngunlock" data-v="'+what+'">Unlock</button><button data-act="ngcancelpw">Cancel</button></div>'+(U.msg?'<p class="small" style="color:var(--bad,#b3261e)">'+esc(U.msg)+"</p>":"")+"</div>":'<div class="row"><button data-act="ngaskpw" data-v="'+what+'">'+(what==="ng"?"Change the Neighbor Groups":"Change the Care Group boundaries")+"</button></div>";
+  const unlock=what=>U.unlock===what?'<div class="q"><label class="t" for="ng_pw">'+(live()?"Enter your sign-in password to make changes":"Enter the password to make changes (in example mode, type: example)")+'</label><div class="row"><input id="ng_pw" type="password" autocomplete="off" style="width:200px"><button class="pri" data-act="ngunlock" data-v="'+what+'">Unlock</button><button data-act="ngcancelpw">Cancel</button></div>'+(U.msg?'<p class="small" style="color:var(--bad,#b3261e)">'+esc(U.msg)+"</p>":"")+"</div>":'<div class="row"><button data-act="ngaskpw" data-v="'+what+'">'+(what==="ng"?"Change the Neighbor Groups":"Change the Care Group boundaries")+"</button></div>";
   o+=mapBox("ngmap","58vh")+ngLegend()+'<div id="nginfo">'+ngInfo(U,mem)+"</div>";
   // 1
   o+='<div class="card"><h3>1. Neighbor Groups '+chip(PLAN.st==="fixed"?["Fixed","good"]:PLAN.st==="draft"?["Proposed, not yet fixed","warn"]:["Not yet set",""])+"</h3>";
@@ -357,7 +357,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("button");i
   if(A==="ngaskpw"){U.unlock=d.v;return again();}
   if(A==="ngcancelpw"){U.unlock=null;return again();}
   if(A==="ngunlock"){const pw=v("ng_pw");
-    if(live()){try{const r=await rpc("cmd_login",{p_code:me().code||"",p_pin:pw});if(!r||!r.ok){U.msg=r&&r.error==="locked"?"Too many wrong PINs. Try again in 15 minutes.":"That is not your PIN.";return again();}rpc("cmd_logout",{p_token:r.token}).catch(()=>{});}catch(err){U.msg="The PIN is checked on the server, so this needs a connection.";return again();}}
+    if(live()){try{const r=await rpc("cmd_login",{p_code:me().code||"",p_pin:pw,p_device:deviceCode()});if(!r||!r.ok){U.msg="That is not your password. After five wrong tries, wait 15 minutes and try again.";return again();}rpc("cmd_logout",{p_token:r.token}).catch(()=>{});}catch(err){U.msg="The password is checked on the server, so this needs a connection.";return again();}}
     else if(pw!=="example"){U.msg="In example mode the password is the word: example";return again();}
     U.snap=JSON.stringify(planBody());U.unlock=null;
     if(d.v==="ng"){PLAN.asg={};for(const h of S.hh)if(h.ng)PLAN.asg[h.id]=h.ng;PLAN.st="draft";PLAN.n=PLAN.g.length;ngLog("Unlocked the Neighbor Groups to change them");}

@@ -1346,7 +1346,7 @@ function vSettings(){const M=CFG.model,row=(l,v)=>"<tr><td>"+l+"</td><td class='
   return "<h1>Settings</h1>"+modSettings()+msgSettings()+unitSettings()+kpcSettings()+pzSettings()+plSettings()+"<div class='card'><h3>Rules built into the visit (demonstration narrative, section 4.4)</h3>"+tbl(["Rule","#Value"],[row("Raised blood pressure","140/90 or more"),row("Refer promptly, with no warning sign","180/110 or more"),row("Pregnant: refer now","140/90 or more, one reading"),row("Pregnant: emergency","160/110 or more"),row("Never diagnosed: refer","raised on two days"),row("Never diagnosed, first reading "+CFG.bp.soon.join("/")+" or more","re-check within "+CFG.soonDays+" days"),row("Never diagnosed, raised once: who takes the second reading",CFG.bp.soon.join("/")+" or more: the Promoter; lower: the Leader Neighbor at her next visit"),row("Medicine not taken, and the only reason is that the facility or pharmacy had none","no referral for that; the Promoter checks the stock"),row("Medicine not taken because there are too many, or the person is unsure when to take each","routine referral for a review of medicines"),row("Already diagnosed: refer back","raised once, or off the medicine"),row("Any warning sign","emergency, same day"),row("Warning sign that has passed, not yet seen by a health worker (draft)","stroke signs: in the last 7 days emergency, longer ago prompt referral; chest pain or breathlessness: in the last 7 days prompt, longer ago routine; severe headache: in the last 7 days routine if the reading is 140/90 or more"),row("Stroke or heart attack survivor","monthly visits; medicine question at every visit; emergency plan page at the first visit and every third visit after"),row("Survivor not taking the medicine every day, or with no medicine on the clinic's record","routine referral for a review of medicines"),row("Fingerstick blood sugar: emergency, same day",CFG.glu.emerg+" or more; "+CFG.glu.sick+" or more with a danger sign; below "+CFG.glu.vlow.toFixed(1)+"; below "+CFG.glu.low+" with a danger sign (mmol/L)"),row("Fingerstick blood sugar: low, give sugar and refer within days","below "+CFG.glu.low+" mmol/L"),row("No new routine referral after a facility visit","for "+CFG.noRefer+" days"),row("No new routine referral after a referral is closed as declined, unless the person is now willing","for "+CFG.declineWait+" days"),row("Re-check after a normal reading, and screening visits","every "+CFG.recheck+" days"),plRules(row),row("Fingerstick sugar raised (random / fasting)",CFG.glu.rand+" / "+CFG.glu.fast.toFixed(1)+" mmol/L"),row("African Diabetes Risk Score that counts as raised","above "+CFG.adrs.cut),row("Raised waist (men / women)",CFG.waist.M+" / "+CFG.waist.F+" cm")])+"<p class='small muted'>The blood pressure rules follow the narrative, which cites the WHO HEARTS and PEN protocols and the Ghana Standard Treatment Guidelines. The sugar values are the WHO diagnostic values. The risk score and waist values are drafts. The "+CFG.noRefer+"-day limit on routine referrals is a project decision (20 November 2026); emergencies, readings of 180/110 or more, pregnancy, foot sores and raised sugar screens are always referred. All need review by clinical staff in Ghana before field use.</p></div>"+
   "<div class='card'><h3>Assumptions for the modelled events averted "+inf("Modelled events averted","The Reports page gives an estimate of how many strokes, heart attacks and deaths the fall in blood pressure may have prevented. It is a calculation, not a count of real events.","The calculation starts from these two rates: how many such events and deaths would be expected each year among 100 people with hypertension if nothing were done. A higher rate gives a higher estimate.","Change them only when the project has agreed a source for Ghana.","<b>How it is worked out.</b> Events averted = person-years on treatment &times; the yearly rate &divide; 100 &times; (1 &minus; RR<sup>fall &divide; 10</sup>). The fall is the average drop in the upper reading, in mmHg, among people on treatment with readings at least two months apart. RR is the relative risk for each 10 mmHg fall in the upper (systolic) reading: 0.80 (95% confidence interval 0.77 to 0.83) for major cardiovascular events, and 0.87 (0.84 to 0.91) for deaths from any cause. The range shown on the Reports page uses the two ends of each interval.","<b>Source.</b> Ettehad D, Emdin CA, Kiran A, Anderson SG, Callender T, Emberson J, Chalmers J, Rodgers A, Rahimi K. Blood pressure lowering for prevention of cardiovascular disease and death: a systematic review and meta-analysis. Lancet 2016;387(10022):957-967. doi:10.1016/S0140-6736(15)01225-8. The review pooled 123 randomised trials with 613,815 participants.")+"</h3><div class='row'><label>Major cardiovascular events per 100 people with hypertension per year "+num("m.cvdRate",M.cvdRate,"",90)+"</label></div><div class='row'><label>Deaths per 100 people with hypertension per year "+num("m.deathRate",M.deathRate,"",90)+"</label></div><p class='small muted'>These are planning figures, not Ghanaian data. Replace them when a local source is agreed.</p></div>"+
   "<div class='card'><h3>Diabetes-risk flag</h3><div class='row'><label>African Diabetes Risk Score counted as raised when above "+num("a.cut",CFG.adrs.cut,"",90)+"</label>"+adrsInfo()+"</div><p class='small muted'>The score uses age, waist and hypertension (Mayige 2014; derived in Tanzania, Senegal and Guinea). An adult aged 35 or older with a raised score moves to monthly visits. The published cut-off for South Africa is 1.46. The project uses 3.5, so that each Leader Neighbor's monthly cohort stays near 12 people; neither value has been checked in Ghana. A higher cut-off flags fewer people. Every adult aged 35 or older has the fingerstick test whatever the score.</p></div>"+
-  (live()?startCard()+liveCard():"<div class='card'><h3>Data</h3><p class='small muted'>Build 0.66, example mode. All people and results are fictitious. Records entered here stay on this device until the page is closed, and nothing is sent to a server.</p></div>");}
+  (live()?startCard()+liveCard():"<div class='card'><h3>Data</h3><p class='small muted'>Build 0.67, example mode. All people and results are fictitious. Records entered here stay on this device until the page is closed, and nothing is sent to a server.</p></div>");}
 
 /* ---------- frame ---------- */
 function render(){const w=me(),y=window.scrollY;const tabs=TABS[w.role].filter(t=>t[0]!=="account"||live());if(msgOn()&&MSGROLE.includes(w.role))tabs.splice(1,0,["msgs","Messages"]);if(!tabs.some(t=>t[0]===UI.tab))UI.tab=tabs[0][0];
@@ -2335,7 +2335,7 @@ if(typeof document!=="undefined"){
    A Care Group area is the set of Neighbor Groups served by one Leader Neighbor Trainer.
    The Administrator has the app propose the Neighbor Groups from the census locations (balanced by adults aged 35 or older,
    or by households), fixes them, groups them into Care Group areas, fixes those, and then records each group's Leader Neighbor.
-   A fixed step can be changed only after the Administrator enters the sign-in PIN again; each change is logged.
+   A fixed step can be changed only after the Administrator enters the password (or PIN) used to sign in again; each change is logged.
    Outlines are kept in the plan, in units of 0.00001 degree from PLAN.o, so that a tablet holding only its own households can still draw them. */
 const NGCOL=[["#0072B2","Blue"],["#D55E00","Red-orange"],["#009E73","Green"],["#CC79A7","Pink"],["#E69F00","Orange"],["#56B4E9","Sky blue"],["#7B3FA0","Purple"],["#222222","Black"]];
 const NGNEAR=60;   // a new house this close (about metres) to a group's outline is taken to belong to it
@@ -2538,7 +2538,7 @@ function vNG(){const U=UI.ng=UI.ng||{sel:new Set(),col:0},adm=me().role==="admin
   if(!MAPS.cur){if(MAPS.err)return o+'<div class="note bad">The map could not be loaded. Connect to the internet once and open this page again.</div>';mapLoad(()=>{if(UI.tab==="ngs"&&!UI.mode)render();});return o+'<div class="note">Loading the map…</div>';}
   const hs=ngHhs(),noLoc=S.hh.filter(h=>h.cen&&h.cen.st==="done"&&!h.cen.gps).length,mem=ngMem(),lnN=S.w.filter(w=>w.role==="ln"&&w.active!==false).length,T=ngLnts();
   const when=f=>f?" on "+fmtD(iso(new Date(f.t)))+" by "+esc(f.by):"";
-  const unlock=what=>U.unlock===what?'<div class="q"><label class="t" for="ng_pw">'+(live()?"Enter your sign-in PIN to make changes":"Enter the password to make changes (in example mode, type: example)")+'</label><div class="row"><input id="ng_pw" type="password" autocomplete="off" style="width:200px"><button class="pri" data-act="ngunlock" data-v="'+what+'">Unlock</button><button data-act="ngcancelpw">Cancel</button></div>'+(U.msg?'<p class="small" style="color:var(--bad,#b3261e)">'+esc(U.msg)+"</p>":"")+"</div>":'<div class="row"><button data-act="ngaskpw" data-v="'+what+'">'+(what==="ng"?"Change the Neighbor Groups":"Change the Care Group boundaries")+"</button></div>";
+  const unlock=what=>U.unlock===what?'<div class="q"><label class="t" for="ng_pw">'+(live()?"Enter your sign-in password to make changes":"Enter the password to make changes (in example mode, type: example)")+'</label><div class="row"><input id="ng_pw" type="password" autocomplete="off" style="width:200px"><button class="pri" data-act="ngunlock" data-v="'+what+'">Unlock</button><button data-act="ngcancelpw">Cancel</button></div>'+(U.msg?'<p class="small" style="color:var(--bad,#b3261e)">'+esc(U.msg)+"</p>":"")+"</div>":'<div class="row"><button data-act="ngaskpw" data-v="'+what+'">'+(what==="ng"?"Change the Neighbor Groups":"Change the Care Group boundaries")+"</button></div>";
   o+=mapBox("ngmap","58vh")+ngLegend()+'<div id="nginfo">'+ngInfo(U,mem)+"</div>";
   // 1
   o+='<div class="card"><h3>1. Neighbor Groups '+chip(PLAN.st==="fixed"?["Fixed","good"]:PLAN.st==="draft"?["Proposed, not yet fixed","warn"]:["Not yet set",""])+"</h3>";
@@ -2689,7 +2689,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("button");i
   if(A==="ngaskpw"){U.unlock=d.v;return again();}
   if(A==="ngcancelpw"){U.unlock=null;return again();}
   if(A==="ngunlock"){const pw=v("ng_pw");
-    if(live()){try{const r=await rpc("cmd_login",{p_code:me().code||"",p_pin:pw});if(!r||!r.ok){U.msg=r&&r.error==="locked"?"Too many wrong PINs. Try again in 15 minutes.":"That is not your PIN.";return again();}rpc("cmd_logout",{p_token:r.token}).catch(()=>{});}catch(err){U.msg="The PIN is checked on the server, so this needs a connection.";return again();}}
+    if(live()){try{const r=await rpc("cmd_login",{p_code:me().code||"",p_pin:pw,p_device:deviceCode()});if(!r||!r.ok){U.msg="That is not your password. After five wrong tries, wait 15 minutes and try again.";return again();}rpc("cmd_logout",{p_token:r.token}).catch(()=>{});}catch(err){U.msg="The password is checked on the server, so this needs a connection.";return again();}}
     else if(pw!=="example"){U.msg="In example mode the password is the word: example";return again();}
     U.snap=JSON.stringify(planBody());U.unlock=null;
     if(d.v==="ng"){PLAN.asg={};for(const h of S.hh)if(h.ng)PLAN.asg[h.id]=h.ng;PLAN.st="draft";PLAN.n=PLAN.g.length;ngLog("Unlocked the Neighbor Groups to change them");}
@@ -4209,7 +4209,11 @@ const L={mode:null,auth:null,seq:0,meta:{},dirty:{},last:null,msg:"",syncMsg:"",
 const SNAP=new Map();   // record key -> JSON as last stored, to find records changed on this tablet
 const live=()=>L.mode==="live";
 const rk=(ty,id)=>ty+"|"+id;
-const ERRS={wrong_code_or_pin:"Wrong sign-in name or PIN.",locked:"Too many wrong PINs. Try again in 15 minutes.",already_set_up:"The server already has an administrator. Sign in instead.",
+const ERRS={wrong_code_or_pin:"Wrong sign-in name or PIN. After five wrong tries, wait 15 minutes and try again.",   // build 0.67: one answer for every case, so that it gives nothing away
+  weak_password:"An administrator's password needs 12 or more characters.",same_password:"The new password is the same as the old one.",
+  no_setup_code:"The server has no setup code. It is set when server/setup.sql is run.",wrong_setup_code:"That is not the setup code.",
+  too_large:"This is too large to be saved on the server.",too_large_upload:"The server refused the upload because it was too large.",too_large_record:"A record is too large to be sent. Tell the Administrator.",
+  already_set_up:"The server already has an administrator. Sign in instead.",
   bad_input:"A name is required. The sign-in name needs 3 or more characters and the PIN 6 or more digits.",code_taken:"That sign-in name is already used.",offline:"No connection. Connect and try again.",
   admin_only:"Only the administrator can do this.",no_such_trainer:"Choose a Trainer.",no_such_promoter:"Choose a Promoter.",not_signed_in:"Your session has ended. Sign in again.",
   no_server:"This copy of the app is not connected to a server yet.",server_404:"The server is not set up yet. Run server/setup.sql in Supabase first."};
@@ -4243,9 +4247,23 @@ function afterAction(){if(!live())return;clearTimeout(afterT);afterT=setTimeout(
 async function rpc(fn,args){if(!SERVER.url)throw {code:"no_server"};let r;
   try{r=await fetch(SERVER.url+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"Content-Type":"application/json",apikey:SERVER.key,Authorization:"Bearer "+SERVER.key},body:JSON.stringify(args||{})});}catch(e){throw {code:"offline"};}
   const j=await r.json().catch(()=>null);
-  if(!r.ok){const m=(j&&(j.message||j.error))||"";throw {code:/not_signed_in/.test(m)?"not_signed_in":"server_"+r.status,message:m};}
+  if(!r.ok){const m=(j&&(j.message||j.error))||"";throw {code:/not_signed_in/.test(m)?"not_signed_in":(/too_large_\w+/.exec(m)||["server_"+r.status])[0],message:m};}
   return j;}
 
+/* build 0.67: a code for this tablet or computer, made once at random. It is sent with the sign-in, so that wrong tries made elsewhere with
+   a worker's sign-in name do not close the worker's own tablet. It says nothing about the worker. The training app uses the same one. */
+let DEVMEM=null;
+function deviceCode(){try{let c=localStorage.getItem("cmd-device");if(!c){c=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join("");localStorage.setItem("cmd-device",c);}return c;}
+  catch(e){return DEVMEM||(DEVMEM=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join(""));}}
+/* build 0.67: uploads are cut by size as well as by number. A record far larger than any real one stays on the tablet, and the worker is told.
+   The server's own limits (server/update-0.67.sql) are 300,000 characters for a record and 5,000,000 for an upload. */
+const MAXREC=200000,MAXUP=2000000,MAXN=200;
+function pushParts(keys){const parts=[];let cur={keys:[],recs:[],n:0},big=0;
+  for(const k of keys){const [ty,id]=k.split("|"),r=S[ty].find(x=>x.id===id),p=r&&!r.hidden?{ty,id,ln:ownerOf(ty,r),u:L.meta[k]||Date.now(),body:r}:null,n=p?JSON.stringify(p).length:0;
+    if(n>MAXREC){big++;continue;}
+    if(cur.keys.length>=MAXN||(cur.keys.length&&cur.n+n>MAXUP)){parts.push(cur);cur={keys:[],recs:[],n:0};}
+    cur.keys.push(k);cur.n+=n;if(p)cur.recs.push(p);}
+  if(cur.keys.length)parts.push(cur);return {parts,big};}
 /* sync: send what changed here, then fetch what changed elsewhere */
 let syncT=null;
 function syncSoon(){clearTimeout(syncT);syncT=setTimeout(sync,1500);}
@@ -4258,6 +4276,7 @@ function mergeRef(a,b,bNewer){const o=Object.assign({},bNewer?b:a),seen=new Set(
   if(all.length)o.fu=all.sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:(x.t||0)-(y.t||0));const s=[a.seen,b.seen].filter(Boolean).sort()[0];if(s)o.seen=s;if(a.closed||b.closed)o.closed=a.closed||b.closed;return o;}
 function applyPulled(recs){let n=0;
   for(const x of recs){const ty=x.ty,b=x.body;if(!TYPES.includes(ty)||!b||!b.id)continue;const k=rk(ty,b.id),arr=S[ty],i=arr.findIndex(r=>r.id===b.id);
+    if(b.hidden){if(i>=0){arr.splice(i,1);n++;}SNAP.delete(k);delete L.meta[k];delete L.dirty[k];continue;}   // build 0.67: a record this worker may no longer see is removed from the tablet
     if(i>=0&&L.dirty[k]){if(ty==="p"){arr[i]=mergePerson(arr[i],b,(x.u||0)>(L.meta[k]||0));SNAP.set(k,"");}else if(ty==="ref"){arr[i]=mergeRef(arr[i],b,(x.u||0)>(L.meta[k]||0));SNAP.set(k,"");}continue;}   // local changes not yet sent win; a person record keeps both sets of readings
     if(ty==="p"&&b.wh)conStub(b);
     if(i>=0)arr[i]=b;else arr.push(b);SNAP.set(k,JSON.stringify(b));L.meta[k]=x.u||0;n++;}
@@ -4266,26 +4285,26 @@ async function sync(){if(!live()||L.busy||!L.auth||!L.auth.token)return;if(!navi
   L.busy=true;L.syncMsg="Syncing…";hdr();
   try{scan();
     const keys=Object.keys(L.dirty);
-    for(let i=0;i<keys.length;i+=200){const batch=keys.slice(i,i+200).map(k=>{const [ty,id]=k.split("|"),r=S[ty].find(x=>x.id===id);return r&&!r.hidden?{ty,id,ln:ownerOf(ty,r),u:L.meta[k]||Date.now(),body:r}:null;}).filter(Boolean);
-      if(batch.length)await rpc("cmd_push",{p_token:L.auth.token,p_records:batch});
-      for(const k of keys.slice(i,i+200))delete L.dirty[k];}
-    try{await rpc("cmd_synced",{p_token:L.auth.token,p_waiting:Object.keys(L.dirty).length});}catch(e){if(e.code==="offline"||e.code==="not_signed_in")throw e;}   // absent until SQL update 0.38 has been run
+    const up=pushParts(keys);
+    for(const x of up.parts){if(x.recs.length)await rpc("cmd_push",{p_token:L.auth.token,p_records:x.recs});
+      for(const k of x.keys)delete L.dirty[k];}
+    try{const sy=await rpc("cmd_synced",{p_token:L.auth.token,p_waiting:Object.keys(L.dirty).length});if(sy&&sy.weak!==undefined)L.auth.weak=!!sy.weak;}catch(e){if(e.code==="offline"||e.code==="not_signed_in")throw e;}   // absent until SQL update 0.38 has been run
     await refreshWorkers();
     const cfg=await rpc("cmd_settings_get",{p_token:L.auth.token});applyCfg(cfg);lastCfg=JSON.stringify(cfgPart());mapSync();await planSync();await bdSync();await trSync();await normSync();introRetry();
     let got=0,guard=0;
     while(guard++<200){const r=await rpc("cmd_pull",{p_token:L.auth.token,p_since:L.seq});got+=applyPulled(r.records||[]);L.seq=r.seq||L.seq;if(!r.count||r.count<1000)break;}
     index();scan();L.dirty={...L.dirty};L.last=Date.now();
-    L.syncMsg="Synced "+new Date(L.last).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})+(Object.keys(L.dirty).length?" · "+Object.keys(L.dirty).length+" changes waiting":"");store();
-    if(got&&!UI.F&&!UI.G)render();
+    L.syncMsg="Synced "+new Date(L.last).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})+(Object.keys(L.dirty).length?" · "+Object.keys(L.dirty).length+" changes waiting":"")+(up.big?" · "+up.big+(up.big===1?" record is":" records are")+" too large to be sent. Tell the Administrator.":"");store();
+    if((got||mustPw())&&!UI.F&&!UI.G&&!document.getElementById("cp_new"))render();   // never while a new password is being typed
   }catch(e){L.syncMsg=e.code==="offline"?"Offline. "+Object.keys(L.dirty).length+" changes waiting.":errText(e.code);if(e.code==="not_signed_in"){L.auth.token=null;store();render();}}
   finally{L.busy=false;hdr();}}
 addEventListener("online",()=>sync());
 setInterval(()=>{if(live()&&document.visibilityState==="visible")sync();},5*60*1000);
 
 /* sign-in, first-time setup, sign-out */
-async function signIn(fn,args){L.msg="";try{const res=await rpc(fn,args);if(!res||!res.ok){L.msg=errText(res&&res.error||"server");return render();}
+async function signIn(fn,args){L.msg="";if(fn==="cmd_login")args.p_device=deviceCode();try{const res=await rpc(fn,args);if(!res||!res.ok){L.msg=errText(res&&res.error||"server");return render();}
     const same=L.auth&&L.auth.worker&&L.auth.worker.id===res.worker.id;if(!same){wipeRecords();IDB.set("plan",null);}   // a different worker never sees the previous worker's records
-    if(!same)setStart(TODAY);L.mode="live";LIVE=true;L.auth={token:res.token,worker:res.worker};UI.who=res.worker.id;if(!S.w.some(w=>w.id===res.worker.id))S.w.push(res.worker);index();
+    if(!same)setStart(TODAY);L.mode="live";LIVE=true;L.auth={token:res.token,worker:res.worker,weak:!!res.weak};UI.who=res.worker.id;if(!S.w.some(w=>w.id===res.worker.id))S.w.push(res.worker);index();
     UI.tab=null;UI.mode=null;store();render();await sync();render();}
   catch(e){L.msg=errText(e.code);render();}}
 async function signOut(){if(Object.keys(L.dirty).length&&!confirm("Some changes have not reached the server yet. Sign out anyway? They stay on this tablet only if the same worker signs in again."))return;
@@ -4296,16 +4315,29 @@ async function signOut(){if(Object.keys(L.dirty).length&&!confirm("Some changes 
 const fld=(id,label,type,extra)=>'<div class="q"><label class="t" for="'+id+'">'+esc(label)+'</label><input id="'+id+'" type="'+(type||"text")+'" '+(extra||"")+' style="width:100%"></div>';
 function vWelcome(){const w=L.welcome,m=L.msg?'<div class="note bad">'+esc(L.msg)+"</div>":"";
   $("#nav").innerHTML="";$("#role").hidden=true;$("#who").textContent=SERVER.url?"":"Example mode only";
-  if(w==="login")return '<div class="card"><h1>Sign in</h1>'+m+fld("li_code","Sign-in name","text",'autocapitalize="none" autocomplete="username"')+fld("li_pin","PIN","password",'inputmode="numeric" autocomplete="current-password"')+'<div class="row"><button class="pri" data-act="login">Sign in</button><button data-act="welcome" data-w="start">Back</button></div></div>';
-  if(w==="setup")return '<div class="card"><h1>First-time setup (administrator only)</h1><p class="muted">This creates the administrator account. It works once, on a server with no administrator yet.</p>'+m+fld("su_name","Name")+fld("su_code","Sign-in name","text",'autocapitalize="none" autocomplete="off"')+fld("su_pin","PIN (6 or more digits)","password",'inputmode="numeric"')+fld("su_pin2","PIN again","password",'inputmode="numeric"')+'<div class="row"><button class="pri" data-act="setup">Create the administrator</button><button data-act="welcome" data-w="start">Back</button></div></div>';
+  if(w==="login")return '<div class="card"><h1>Sign in</h1>'+m+fld("li_code","Sign-in name","text",'autocapitalize="none" autocomplete="username"')+fld("li_pin","PIN","password",'inputmode="numeric" autocomplete="current-password"')+kbdBtn("li_pin")+'<div class="row"><button class="pri" data-act="login">Sign in</button><button data-act="welcome" data-w="start">Back</button></div></div>';
+  if(w==="setup")return '<div class="card"><h1>First-time setup (administrator only)</h1><p class="muted">This creates the administrator account. It works once, on a server with no administrator yet, and needs the setup code that was chosen when the server was set up.</p>'+m+fld("su_setup","Setup code","text",'autocapitalize="none" autocomplete="off"')+fld("su_name","Name")+fld("su_code","Sign-in name","text",'autocapitalize="none" autocomplete="off"')+fld("su_pin","Password (12 or more characters)","password",'autocomplete="new-password"')+fld("su_pin2","Password again","password",'autocomplete="new-password"')+'<div class="row"><button class="pri" data-act="setup">Create the administrator</button><button data-act="welcome" data-w="start">Back</button></div></div>';
   return '<div class="card"><h1>CBIO Cardiometabolic Disease Register</h1><p>A home visit register with counselling pages for hypertension and diabetes, for the Ghana CBIO+ demonstration.</p>'+m+
     '<div class="row"><button class="pri tap" data-act="example">Try it with example data</button>'+(SERVER.url?'<button class="tap" data-act="welcome" data-w="login">Sign in</button>':"")+"</div>"+
     '<p class="small muted">Example data is fictitious and stays on this device. '+(SERVER.url?"Signing in uses the project database; records are kept on the tablet and sent to the server when there is a connection.":"This copy is not yet connected to a server.")+"</p>"+
     (SERVER.url?'<p class="small"><button class="link" data-act="welcome" data-w="setup">First-time setup (administrator only)</button></p>':"")+"</div>";}
+/* build 0.67: an administrator has a password of 12 or more characters. One who still has a short PIN is asked for a password as soon as the
+   tablet or computer has a connection; the same page opens from Settings. */
+const kbdBtn=id=>'<p style="margin:0 0 10px"><button type="button" class="link small" data-kbd="'+id+'">Administrator: show the letters keyboard</button></p>';
+const mustPw=()=>live()&&!!(L.auth&&L.auth.token&&L.auth.weak)&&!!me()&&me().role==="admin"&&navigator.onLine;
+function vPassword(){const must=mustPw();$("#nav").innerHTML="";
+  return '<div class="card"><h1>'+(must?"Choose a new password":"Change my password")+'</h1><p class="muted">'+(must?"The Administrator can see every record, so the Administrator's sign-in now needs a password of 12 or more characters in place of a short PIN. ":"")+'Three or four unrelated words are easy to remember and hard to guess. Do not use one that you use elsewhere. Write it down and keep it in a locked place. Your other devices will have to sign in again.</p>'+(L.msg?'<div class="note bad">'+esc(L.msg)+"</div>":"")+
+    fld("cp_old","Present PIN or password","password",'autocomplete="current-password"')+fld("cp_new","New password (12 or more characters)","password",'autocomplete="new-password"')+fld("cp_new2","New password again","password",'autocomplete="new-password"')+
+    '<div class="row"><button class="pri" data-act="savepw">Save the new password</button>'+(must?'<button data-act="signout">Sign out</button>':'<button data-act="pwcancel">Cancel</button>')+"</div></div>";}
+async function savePw(){const o=$("#cp_old").value,a=$("#cp_new").value,b=$("#cp_new2").value;L.msg=a.length<12?ERRS.weak_password:a!==b?"The two new passwords are not the same.":"";if(L.msg)return render();
+  try{const r=await rpc("cmd_set_password",{p_token:L.auth.token,p_old:o,p_new:a,p_device:deviceCode()});
+    if(r&&r.ok){L.auth.weak=false;L.pw=false;L.msg="";UI.note=["The new password is saved.",""];store();}else L.msg=r&&r.error==="wrong_code_or_pin"?"The present PIN or password is not right. After five wrong tries, wait 15 minutes and try again.":errText(r&&r.error||"server");}
+  catch(e){L.msg=errText(e.code);}render();}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-kbd]");if(!b)return;const i=document.getElementById(b.dataset.kbd),num=i.getAttribute("inputmode")==="numeric";i.setAttribute("inputmode",num?"text":"numeric");b.textContent=num?"Show the number pad":"Administrator: show the letters keyboard";i.blur();i.focus();});
 function hdr(){if(!live()||!me())return;const w=me();$("#who").textContent=ROLE[w.role]+(w.role==="admin"?"":": "+w.name)+" · "+(L.syncMsg||"not yet synced");}
 function liveCard(){const n=Object.keys(L.dirty).length;
   return "<div class='card'><h3>Data and sign-in</h3><p class='small'>Signed in as "+esc(me().name)+" ("+esc(ROLE[me().role])+"). Records are kept on this tablet and sent to the server when there is a connection."+(L.last?" Last sync: "+new Date(L.last).toLocaleString()+".":"")+" "+n+" change"+(n===1?"":"s")+" waiting to be sent.</p>"+
-    (L.syncMsg?"<p class='small muted'>"+esc(L.syncMsg)+"</p>":"")+"<div class='row'><button data-act="+'"syncnow"'+">Sync now</button><button data-act="+'"signout"'+">Sign out</button></div></div>";}
+    (L.syncMsg?"<p class='small muted'>"+esc(L.syncMsg)+"</p>":"")+"<div class='row'><button data-act="+'"syncnow"'+">Sync now</button><button data-act="+'"signout"'+">Sign out</button>"+(me().role==="admin"?"<button data-act="+'"pwopen"'+">Change my password</button>":"")+"</div></div>";}
 function vAccount(){return "<h1>Account</h1>"+liveCard();}
 
 /* programme start date (administrator) */
@@ -4333,7 +4365,10 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   if(A==="welcome"){L.welcome=d.w;L.msg="";if(d.w==="start"&&live()&&!(L.auth&&L.auth.token)){L.mode=null;LIVE=false;}return render();}   // signed out: Back leaves the sign-in screen; what is stored on this device for the signed-in worker is not touched
   if(A==="example"){L.mode="example";LIVE=false;UI.who="adm";UI.area="all";for(const ty of TYPES)S[ty].length=0;S.w.length=0;SEQ=0;build();index();roleSel();$("#role").hidden=false;UI.tab=null;UI.mode=null;return render();}
   if(A==="login")return signIn("cmd_login",{p_code:$("#li_code").value,p_pin:$("#li_pin").value});
-  if(A==="setup"){if($("#su_pin").value!==$("#su_pin2").value){L.msg="The two PINs are not the same.";return render();}return signIn("cmd_bootstrap",{p_name:$("#su_name").value,p_code:$("#su_code").value,p_pin:$("#su_pin").value});}
+  if(A==="setup"){if($("#su_pin").value!==$("#su_pin2").value){L.msg="The two passwords are not the same.";return render();}return signIn("cmd_bootstrap",{p_name:$("#su_name").value,p_code:$("#su_code").value,p_pin:$("#su_pin").value,p_setup:$("#su_setup").value.trim()});}
+  if(A==="pwopen"){L.pw=true;L.msg="";return render();}
+  if(A==="pwcancel"){L.pw=false;L.msg="";return render();}
+  if(A==="savepw")return savePw();
   if(A==="syncnow")return sync().then(render);
   if(A==="signout")return signOut();
   if(A==="addhh"){L.msg="";UI.AH=null;UI.back=UI.tab;UI.mode="addhh";return render();}
@@ -4347,7 +4382,7 @@ document.addEventListener("change",e=>{const el=e.target;if(el.dataset.cfgstart&
 async function boot(){await IDB.open();await mapBoot();const st=IDB.db?await IDB.get("state"):null;
   const ex=location.hash==="#example";
   if(!ex&&st&&st.mode==="live"&&st.auth){L.mode="live";LIVE=true;L.auth=st.auth;L.seq=st.seq||0;L.meta=st.meta||{};L.dirty=st.dirty||{};L.last=st.last||null;applyCfg(st.cfg);
-    S.w.push(...(st.w||[]));for(const ty of TYPES)S[ty].push(...((st.recs||{})[ty]||[]));index();for(const ty of TYPES)for(const r of S[ty])SNAP.set(rk(ty,r.id),JSON.stringify(r));
+    S.w.push(...(st.w||[]));for(const ty of TYPES)S[ty].push(...((st.recs||{})[ty]||[]).filter(r=>!r.hidden));index();for(const ty of TYPES)for(const r of S[ty])SNAP.set(rk(ty,r.id),JSON.stringify(r));
     lastCfg=JSON.stringify(cfgPart());if(L.auth.worker)UI.who=L.auth.worker.id;
     try{const pl=await IDB.get("plan");if(pl)planApply(pl);}catch(e){}await bdBoot();await trBoot();await normBoot();}
   render();if(ex){const b=document.querySelector('button[data-act="example"]');if(b)b.click();}else if(live()&&L.auth.token)sync();}
@@ -4355,6 +4390,7 @@ async function boot(){await IDB.open();await mapBoot();const st=IDB.db?await IDB
 /* The welcome screen comes first; the app's own screens need a worker (example or signed in). */
 const renderApp=render;
 render=function(){if(!L.mode||(live()&&!(L.auth&&L.auth.token))){if(live())L.welcome="login";document.body.classList.remove("census");$("#app").innerHTML=vWelcome();return;}
+  if(live()&&(L.pw||(mustPw()&&!UI.F&&!UI.G))){$("#role").hidden=true;document.body.classList.remove("census");$("#app").innerHTML=vPassword();hdr();return;}   // build 0.67
   $("#role").hidden=live();renderApp();if(live())hdr();};
 const welcomeOff=()=>document.body.classList.remove("census");
 

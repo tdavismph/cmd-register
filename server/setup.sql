@@ -1,6 +1,9 @@
 -- CBIO Cardiometabolic Disease Register (CMD Register): server setup for Supabase (PostgreSQL).
--- Paste the whole file into the Supabase SQL Editor and run it. It is safe to run again:
--- it only creates what is missing and replaces the functions.
+-- This file is for a NEW database. It holds everything up to build 0.67, including all the update-*.sql files.
+-- Before running it, change the setup code on the line marked STEP 1. Then paste the whole file into the Supabase SQL Editor and run it.
+-- A database that is already in use is brought up to date with the update-*.sql files, in order, and not with this file.
+-- From build 0.67 this file agrees with the update files; an older copy of it must never be run on a database in use,
+-- because it would undo some of the updates.
 --
 -- Design (the same as the CBIO+ Home Visit Register): the app never reads or writes tables
 -- directly. Every table has Row Level Security switched on with no policies, so the public
@@ -10,6 +13,8 @@
 --   Leader Neighbor Trainer (lnt) her Care Group
 --   Promoter (prom)               the Care Groups of her Trainers
 --   Clinic (clinic), Administrator (admin)   everything
+
+begin;
 
 -- Guard: stop at once if this is the CBIO+ MCH Register's database (project cbio-home-visit-register) and not the CMD Register's (project cmd-register).
 do $guard$
@@ -22,6 +27,19 @@ begin
     end if;
   end if;
 end $guard$;
+
+-- STEP 1. The setup code. Write a code of your own, of 12 or more characters, in place of CHANGE-THIS-CODE, and keep it until the
+-- administrator has been created in the app (First-time setup). It works once. Do not save the changed file where others can read it.
+select set_config('register.setup_code', 'CHANGE-THIS-CODE', false);
+
+do $code$
+declare has_admin boolean := false; c text := coalesce(current_setting('register.setup_code', true), '');
+begin
+  if to_regclass('public.cmd_workers') is not null then execute 'select exists (select 1 from public.cmd_workers where role = ''admin'')' into has_admin; end if;
+  if not has_admin and (c = 'CHANGE-' || 'THIS-CODE' or length(c) < 12) then
+    raise exception 'FIRST CHANGE THE SETUP CODE: write a code of your own, of 12 or more characters, on the line marked STEP 1, and run the file again. Nothing was changed.';
+  end if;
+end $code$;
 
 create extension if not exists pgcrypto with schema extensions;
 
@@ -43,7 +61,7 @@ alter table public.cmd_workers add column if not exists last_sync timestamptz;  
 alter table public.cmd_workers add column if not exists sync_wait int;            -- and how many changes were still waiting on it then
 
 create table if not exists public.cmd_sessions (
-  token      uuid primary key default gen_random_uuid(),
+  token_hash text primary key,       -- SHA-256 of the sign-in token; the token itself is not kept (build 0.67)
   worker_id  text not null references public.cmd_workers(id),
   expires_at timestamptz not null default now() + interval '90 days'
 );
@@ -80,13 +98,50 @@ alter table public.cmd_records  enable row level security;
 alter table public.cmd_settings enable row level security;
 revoke all on public.cmd_workers, public.cmd_sessions, public.cmd_records, public.cmd_settings from anon, authenticated;
 
+alter table public.cmd_records add column if not exists ln_told text;   -- ART support records (hv): the Leader Neighbor who last knew, with the person's agreement (build 0.67)
+-- ---------- sessions: only a fingerprint (SHA-256) of the sign-in token is kept ----------
+-- A person who can read the table can then no longer use what it holds to sign in. Sessions in use are converted, so nobody is signed out.
+do $sess$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'cmd_sessions' and column_name = 'token') then
+    alter table public.cmd_sessions add column if not exists token_hash text;
+    update public.cmd_sessions set token_hash = encode(sha256(convert_to(token::text, 'UTF8')), 'hex') where token_hash is null;
+    alter table public.cmd_sessions drop constraint if exists cmd_sessions_pkey;
+    alter table public.cmd_sessions drop column token;
+    alter table public.cmd_sessions alter column token_hash set not null;
+    alter table public.cmd_sessions add constraint cmd_sessions_pkey primary key (token_hash);
+  end if;
+end $sess$;
+
+-- ---------- tablets and computers on which a worker has signed in before ----------
+-- Each keeps its own count of wrong tries, so that a stranger who types a worker's sign-in name cannot lock the worker out of their own tablet.
+create table if not exists public.cmd_devices (
+  worker_id    text not null references public.cmd_workers(id) on delete cascade,
+  dev_hash     text not null,           -- SHA-256 of a random code made by the app on that device
+  fails        int  not null default 0,
+  locked_until timestamptz,
+  last_used    timestamptz not null default now(),
+  primary key (worker_id, dev_hash)
+);
+alter table public.cmd_devices enable row level security;
+revoke all on public.cmd_devices from anon, authenticated;
+
+alter table public.cmd_workers add column if not exists long_pw boolean not null default false;   -- true when the password has at least 12 characters (asked of administrators)
+
+-- the setup code of STEP 1 is kept as a fingerprint until the administrator has been created
+insert into public.cmd_settings(key, body)
+  select 'setup_code', to_jsonb(extensions.crypt(current_setting('register.setup_code'), extensions.gen_salt('bf')))
+   where not exists (select 1 from public.cmd_workers where role = 'admin')
+  on conflict (key) do update set body = excluded.body;
+select set_config('register.setup_code', '', false);
+
 -- Internal: who is signed in with this token.
 create or replace function public.cmd_me(p_token text)
 returns public.cmd_workers language plpgsql security definer set search_path = public, extensions as $$
 declare w public.cmd_workers;
 begin
   select wk.* into w from public.cmd_sessions s join public.cmd_workers wk on wk.id = s.worker_id
-   where s.token::text = p_token and s.expires_at > now() and wk.active;
+   where s.token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex') and s.expires_at > now() and wk.active;
   if not found then raise exception 'not_signed_in'; end if;
   return w;
 end $$;
@@ -105,45 +160,112 @@ declare me public.cmd_workers;
 begin
   me := public.cmd_me(p_token);
   update public.cmd_workers set last_sync = now(), sync_wait = greatest(coalesce(p_waiting, 0), 0) where id = me.id;
-  return jsonb_build_object('ok', true);
+  return jsonb_build_object('ok', true, 'weak', me.role = 'admin' and not me.long_pw);
 end $$;
 
--- Sign in. Five wrong PINs lock the account for 15 minutes.
-create or replace function public.cmd_login(p_code text, p_pin text)
+-- Sign in. Five wrong tries close sign-in for 15 minutes: on a device where this worker has signed in before, for that device only;
+-- on all other devices together, for the worker's sign-in name. The answer is always the same, whether the name does not exist,
+-- the PIN is wrong or sign-in is closed, so that nobody can find out which sign-in names exist.
+drop function if exists public.cmd_login(text, text);
+create or replace function public.cmd_login(p_code text, p_pin text, p_device text default null)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
-declare w public.cmd_workers; t uuid;
+declare w public.cmd_workers; d public.cmd_devices; t text; v_dev text; known boolean := false; closed timestamptz;
+        deny jsonb := jsonb_build_object('ok', false, 'error', 'wrong_code_or_pin');
 begin
-  select * into w from public.cmd_workers where code = lower(trim(p_code)) and active;
-  if not found then return jsonb_build_object('ok', false, 'error', 'wrong_code_or_pin'); end if;
-  if w.locked_until is not null and w.locked_until > now() then return jsonb_build_object('ok', false, 'error', 'locked'); end if;
-  if w.pin_hash <> crypt(p_pin, w.pin_hash) then
-    update public.cmd_workers
-       set fails = case when locked_until is not null then 1 else fails + 1 end,
-           locked_until = case when locked_until is null and fails + 1 >= 5 then now() + interval '15 minutes' else null end
-     where id = w.id;
-    return jsonb_build_object('ok', false, 'error', 'wrong_code_or_pin');
+  if length(coalesce(p_device, '')) between 16 and 100 then v_dev := encode(sha256(convert_to(p_device, 'UTF8')), 'hex'); end if;
+  select * into w from public.cmd_workers where code = lower(trim(p_code)) and active for update;
+  if not found or length(coalesce(p_pin, '')) > 200 then
+    perform crypt(left(coalesce(p_pin, ''), 200), gen_salt('bf'));   -- takes as long as a real check
+    return deny;
   end if;
-  update public.cmd_workers set fails = 0, locked_until = null where id = w.id;
+  if v_dev is not null then
+    select * into d from public.cmd_devices where worker_id = w.id and dev_hash = v_dev;
+    known := found;
+  end if;
+  closed := case when known then d.locked_until else w.locked_until end;
+  if closed is not null and closed > now() then perform crypt(coalesce(p_pin, ''), gen_salt('bf')); return deny; end if;
+  if w.pin_hash is distinct from crypt(coalesce(p_pin, ''), w.pin_hash) then
+    if known then
+      update public.cmd_devices
+         set fails = case when locked_until is not null then 1 else fails + 1 end,
+             locked_until = case when locked_until is null and fails + 1 >= 5 then now() + interval '15 minutes' else null end
+       where worker_id = w.id and dev_hash = v_dev;
+    else
+      update public.cmd_workers
+         set fails = case when locked_until is not null then 1 else fails + 1 end,
+             locked_until = case when locked_until is null and fails + 1 >= 5 then now() + interval '15 minutes' else null end
+       where id = w.id;
+    end if;
+    return deny;
+  end if;
+  if not known then update public.cmd_workers set fails = 0, locked_until = null where id = w.id; end if;
+  if w.role = 'admin' and not w.long_pw and length(p_pin) >= 12 then update public.cmd_workers set long_pw = true where id = w.id; w.long_pw := true; end if;
+  if v_dev is not null then
+    insert into public.cmd_devices(worker_id, dev_hash) values (w.id, v_dev)
+      on conflict (worker_id, dev_hash) do update set fails = 0, locked_until = null, last_used = now();
+    delete from public.cmd_devices where worker_id = w.id and dev_hash not in
+      (select x.dev_hash from public.cmd_devices x where x.worker_id = w.id order by x.last_used desc, (x.dev_hash = v_dev) desc limit 20);
+  end if;
   delete from public.cmd_sessions where expires_at < now();
-  insert into public.cmd_sessions(worker_id) values (w.id) returning token into t;
-  return jsonb_build_object('ok', true, 'token', t::text, 'worker', public.cmd_worker_json(w, false));
+  t := gen_random_uuid()::text;
+  insert into public.cmd_sessions(token_hash, worker_id) values (encode(sha256(convert_to(t, 'UTF8')), 'hex'), w.id);
+  return jsonb_build_object('ok', true, 'token', t, 'worker', public.cmd_worker_json(w, false), 'weak', w.role = 'admin' and not w.long_pw);
 end $$;
 
--- First use only: creates the administrator. Refuses once an administrator exists.
-create or replace function public.cmd_bootstrap(p_name text, p_code text, p_pin text)
+-- First use only: creates the administrator. It needs the one-time setup code that the installer chose, and works once:
+-- the code is removed when it is used. Refuses when an administrator exists or no code is stored.
+-- To store a code on a database with no administrator, run in the SQL editor, with a code of your own of 12 or more characters:
+--   insert into public.cmd_settings(key, body) values ('setup_code', to_jsonb(extensions.crypt('YOUR CODE', extensions.gen_salt('bf'))))
+--     on conflict (key) do update set body = excluded.body;
+drop function if exists public.cmd_bootstrap(text, text, text);
+create or replace function public.cmd_bootstrap(p_name text, p_code text, p_pin text, p_setup text)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare h text;
 begin
   if exists (select 1 from public.cmd_workers where role = 'admin') then return jsonb_build_object('ok', false, 'error', 'already_set_up'); end if;
-  if coalesce(length(p_pin), 0) < 6 or coalesce(length(trim(p_code)), 0) < 3 or coalesce(trim(p_name), '') = '' then return jsonb_build_object('ok', false, 'error', 'bad_input'); end if;
-  insert into public.cmd_workers(id, role, name, code, pin_hash)
-  values ('w_adm_' || substr(md5(random()::text || clock_timestamp()::text), 1, 8), 'admin', trim(p_name), lower(trim(p_code)), crypt(p_pin, gen_salt('bf')));
+  select body #>> '{}' into h from public.cmd_settings where key = 'setup_code' for update;
+  if h is null then return jsonb_build_object('ok', false, 'error', 'no_setup_code'); end if;
+  if length(coalesce(p_setup, '')) < 12 or length(p_setup) > 200 or h <> crypt(p_setup, h) then return jsonb_build_object('ok', false, 'error', 'wrong_setup_code'); end if;
+  if coalesce(length(trim(p_code)), 0) < 3 or coalesce(trim(p_name), '') = '' then return jsonb_build_object('ok', false, 'error', 'bad_input'); end if;
+  if length(coalesce(p_pin, '')) not between 12 and 200 then return jsonb_build_object('ok', false, 'error', 'weak_password'); end if;
+  insert into public.cmd_workers(id, role, name, code, pin_hash, long_pw)
+  values ('w_adm_' || substr(md5(random()::text || clock_timestamp()::text), 1, 8), 'admin', trim(p_name), lower(trim(p_code)), crypt(p_pin, gen_salt('bf')), true);
+  delete from public.cmd_settings where key = 'setup_code';
   return public.cmd_login(p_code, p_pin);
 end $$;
 
 create or replace function public.cmd_logout(p_token text)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 begin
-  delete from public.cmd_sessions where token::text = p_token;
+  delete from public.cmd_sessions where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- An administrator changes their own password (at least 12 characters). The old one is asked again, and wrong tries count as at sign-in.
+-- The administrator stays signed in here and is signed out everywhere else.
+create or replace function public.cmd_set_password(p_token text, p_old text, p_new text, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cmd_workers; w public.cmd_workers;
+begin
+  me := public.cmd_me(p_token);
+  if me.role <> 'admin' then return jsonb_build_object('ok', false, 'error', 'admin_only'); end if;
+  select * into w from public.cmd_workers where id = me.id for update;
+  if (w.locked_until is not null and w.locked_until > now()) or length(coalesce(p_old, '')) > 200 then return jsonb_build_object('ok', false, 'error', 'wrong_code_or_pin'); end if;
+  if w.pin_hash is distinct from crypt(coalesce(p_old, ''), w.pin_hash) then
+    update public.cmd_workers
+       set fails = case when locked_until is not null then 1 else fails + 1 end,
+           locked_until = case when locked_until is null and fails + 1 >= 5 then now() + interval '15 minutes' else null end
+     where id = w.id;
+    return jsonb_build_object('ok', false, 'error', 'wrong_code_or_pin');
+  end if;
+  if length(coalesce(p_new, '')) not between 12 and 200 then return jsonb_build_object('ok', false, 'error', 'weak_password'); end if;
+  if p_new = p_old then return jsonb_build_object('ok', false, 'error', 'same_password'); end if;
+  update public.cmd_workers set pin_hash = crypt(p_new, gen_salt('bf')), long_pw = true, fails = 0, locked_until = null where id = w.id;
+  delete from public.cmd_sessions where worker_id = w.id and token_hash <> encode(sha256(convert_to(p_token, 'UTF8')), 'hex');
+  delete from public.cmd_devices where worker_id = w.id;
+  if length(coalesce(p_device, '')) between 16 and 100 then
+    insert into public.cmd_devices(worker_id, dev_hash) values (w.id, encode(sha256(convert_to(p_device, 'UTF8')), 'hex'));
+  end if;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -170,6 +292,8 @@ begin
   if v_id is not null then
     select * into w from public.cmd_workers where id = v_id;
     if not found then return jsonb_build_object('ok', false, 'error', 'no_such_worker'); end if;
+    if coalesce(p_pin, '') <> '' and w.role = 'admin' and length(p_pin) < 12 then return jsonb_build_object('ok', false, 'error', 'weak_password'); end if;
+    if coalesce(p_pin, '') <> '' and length(p_pin) not between 6 and 200 then return jsonb_build_object('ok', false, 'error', 'bad_input'); end if;
     -- a Leader Neighbor moved to another Trainer's Care Group (build 0.31): her households and records follow her
     if w.role = 'ln' and coalesce(p_worker->>'lnt', '') <> '' and (p_worker->>'lnt') is distinct from w.lnt_id then
       select cg, prom_id into v_cg, v_prom from public.cmd_workers where id = p_worker->>'lnt' and role = 'lnt' and active;
@@ -183,9 +307,12 @@ begin
       active = coalesce((p_worker->>'active')::boolean, active),
       pin_hash = case when coalesce(p_pin, '') <> '' then crypt(p_pin, gen_salt('bf')) else pin_hash end,
       fails = case when coalesce(p_pin, '') <> '' then 0 else fails end,
-      locked_until = case when coalesce(p_pin, '') <> '' then null else locked_until end
+      locked_until = case when coalesce(p_pin, '') <> '' then null else locked_until end,
+      long_pw = case when coalesce(p_pin, '') <> '' then length(p_pin) >= 12 else long_pw end
     where id = v_id returning * into w;
-    if coalesce(p_pin, '') <> '' or not w.active then delete from public.cmd_sessions where worker_id = v_id; end if;
+    if coalesce(p_pin, '') <> '' or not w.active then
+      delete from public.cmd_sessions where worker_id = v_id; delete from public.cmd_devices where worker_id = v_id;   -- a new PIN, or a removed worker: every device has to sign in again
+    end if;
     return jsonb_build_object('ok', true, 'worker', public.cmd_worker_json(w, true));
   end if;
   if v_role not in ('clinic', 'prom', 'lnt', 'ln', 'enum', 'sup', 'tr') or coalesce(trim(p_worker->>'name'), '') = '' or coalesce(length(p_pin), 0) < 6
@@ -209,7 +336,7 @@ begin
 end $$;
 
 -- Internal: a person record edited on two devices keeps every reading from both
--- (blood pressure, blood sugar and habits); other fields come from the newer copy.
+-- (blood pressure, blood sugar, habits, consent lines and messages); other fields come from the newer copy.
 create or replace function public.cmd_merge_person(old_ jsonb, new_ jsonb, new_is_newer boolean)
 returns jsonb language plpgsql immutable as $$
 declare base jsonb; k text;
@@ -219,6 +346,17 @@ begin
     if jsonb_typeof(old_->k) = 'array' or jsonb_typeof(new_->k) = 'array' then
       base := base || jsonb_build_object(k, (select coalesce(jsonb_agg(e order by e->>'d', e::text), '[]'::jsonb)
         from (select distinct e from jsonb_array_elements(coalesce(old_->k, '[]'::jsonb) || coalesce(new_->k, '[]'::jsonb)) e) x));
+    end if;
+  end loop;
+  -- consent lines (build 0.47) and messages sent (build 0.52) recorded on two devices are all kept, in the order in which they were recorded.
+  -- A message entry whose answer was recorded later (res "waiting" became "went" or "not") keeps the later answer.
+  foreach k in array array['con', 'ml'] loop
+    if jsonb_typeof(old_->k) = 'array' or jsonb_typeof(new_->k) = 'array' then
+      base := base || jsonb_build_object(k, (select coalesce(jsonb_agg(e order by e->>'d', coalesce((e->>'t')::numeric, 0), e::text), '[]'::jsonb)
+        from (select distinct on (case when k = 'ml' then coalesce(e->>'t', '') || '|' || coalesce(e->>'by', '') || '|' || coalesce(e->>'k', '') else e::text end) e
+                from jsonb_array_elements(coalesce(old_->k, '[]'::jsonb) || coalesce(new_->k, '[]'::jsonb)) e
+               order by case when k = 'ml' then coalesce(e->>'t', '') || '|' || coalesce(e->>'by', '') || '|' || coalesce(e->>'k', '') else e::text end,
+                        case when coalesce(e->>'res', '') in ('', 'waiting', 'later') then 1 else 0 end) x));
     end if;
   end loop;
   return base;
@@ -247,14 +385,25 @@ begin
   return base;
 end $$;
 
+-- Internal: refuses an upload that is far larger than any real one. The largest example record is under 3 KB and the largest upload of
+-- 200 records about 160 KB. It raises an error, so that the tablet keeps the records as not yet sent.
+create or replace function public.cmd_check_size(p_records jsonb)
+returns void language plpgsql immutable as $$
+begin
+  if jsonb_typeof(p_records) is distinct from 'array' then raise exception 'bad_input'; end if;
+  if jsonb_array_length(p_records) > 1000 or length(p_records::text) > 5000000 then raise exception 'too_large_upload'; end if;
+  if exists (select 1 from jsonb_array_elements(p_records) e where length(e::text) > 300000) then raise exception 'too_large_record'; end if;
+end $$;
+
 -- Send records from a tablet. A record is accepted only inside the caller's own scope,
 -- and (except for person and referral records, which are merged) only if it is newer than the server's copy.
 create or replace function public.cmd_push(p_token text, p_records jsonb)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare me public.cmd_workers; o public.cmd_workers; r jsonb; v_ty text; v_lnt text; v_prom text; v_u bigint; ok boolean;
-        old_ public.cmd_records; n int := 0; k int := 0;
+        old_ public.cmd_records; nb jsonb; v_told text; n int := 0; k int := 0;
 begin
   me := public.cmd_me(p_token);
+  perform public.cmd_check_size(p_records);   -- build 0.67
   for r in select * from jsonb_array_elements(p_records) loop
     v_ty := r->>'ty'; v_u := coalesce((r->>'u')::bigint, 0);
     if coalesce(r->'body'->>'hidden', '') = 'true' then k := k + 1; continue; end if;   -- a placeholder for a record the sender may not see
@@ -297,17 +446,36 @@ begin
     select * into old_ from public.cmd_records where ty = v_ty and id = r->>'id';
     if found then
       -- the existing copy must also be inside the caller's scope (a record cannot be moved out of someone else's area)
-      if (me.role in ('admin', 'clinic') or (me.role = 'prom' and (old_.prom = me.id or exists (select 1 from public.cmd_workers w where w.id = old_.ln and w.role = 'enum'))) or (me.role = 'lnt' and old_.lnt = me.id) or (me.role in ('ln', 'enum') and old_.ln = me.id)) is not true then k := k + 1; continue; end if;
+      if (me.role in ('admin', 'clinic') or (me.role = 'prom' and (old_.prom = me.id or exists (select 1 from public.cmd_workers w where w.id = old_.ln and w.role = 'enum'))) or (me.role = 'lnt' and old_.lnt = me.id) or (me.role in ('ln', 'enum') and old_.ln = me.id)) is not true then
+        if v_ty = 'hv' and me.role = 'ln' then n := n + 1; else k := k + 1; end if; continue;   -- build 0.67: the count does not tell a Leader Neighbor that such a record exists
+      end if;
       if v_ty = 'p' then
-        update public.cmd_records set body = public.cmd_merge_person(old_.body, r->'body', v_u >= old_.u), u = greatest(old_.u, v_u),
+        -- build 0.47: a reduced record (wh) comes from a tablet that holds only the name and the consent lines. Only its consent lines are taken;
+        -- the health details already stored are kept. A full record is merged as before, and never stores the wh mark.
+        if coalesce(r->'body'->>'wh', '') = 'true' then
+          nb := public.cmd_merge_person(old_.body, old_.body || jsonb_build_object('con', coalesce(r->'body'->'con', '[]'::jsonb), 'cs', coalesce(r->'body'->'cs', old_.body->'cs')), true);
+        else
+          nb := public.cmd_merge_person(old_.body, (r->'body') - 'wh', v_u >= old_.u);
+        end if;
+        update public.cmd_records set body = nb, u = greatest(old_.u, v_u),
                ln = o.id, lnt = v_lnt, prom = v_prom, seq = nextval('public.cmd_seq'), updated_by = me.id, updated_at = now()
          where ty = v_ty and id = r->>'id';
+        -- when visits resume, the person's visits, referrals and events are sent again to the Leader Neighbor and the Trainer
+        if coalesce(old_.body->'cs'->>'w', '') = 'true' and coalesce(nb->'cs'->>'w', '') <> 'true' then
+          update public.cmd_records set seq = nextval('public.cmd_seq') where ty in ('v', 'ref', 'ev', 'hv') and body->>'p' = r->>'id';
+        end if;
       elsif v_ty = 'ref' then
         update public.cmd_records set body = public.cmd_merge_ref(old_.body, r->'body', v_u >= old_.u, me.role), u = greatest(old_.u, v_u),
                ln = o.id, lnt = v_lnt, prom = v_prom, seq = nextval('public.cmd_seq'), updated_by = me.id, updated_at = now()
          where ty = v_ty and id = r->>'id';
       elsif v_ty = 'hv' then   -- confidential ART support record: the two copies are joined, the newer on top, so that neither side's fields are lost
-        update public.cmd_records set body = case when v_u >= old_.u then old_.body || (r->'body') else (r->'body') || old_.body end, u = greatest(old_.u, v_u),
+        -- build 0.67: while the person has not agreed that the Leader Neighbor may know, nothing she sends changes the record. Only the Trainer,
+        -- the Promoter, the clinic or the administrator can record that agreement. Her tablet gets the usual answer, so it learns nothing.
+        -- (After the support was stopped there is no record to protect, and what the person tells her counts as at a first record.)
+        if me.role = 'ln' and coalesce(old_.body->>'art', '') = 'true' and coalesce(old_.body->>'lnOk', '') <> 'true' then n := n + 1; continue; end if;
+        nb := case when v_u >= old_.u then old_.body || (r->'body') else (r->'body') || old_.body end;
+        v_told := case when o.role = 'ln' and coalesce(nb->>'lnOk', '') = 'true' then o.id else old_.ln_told end;
+        update public.cmd_records set body = nb, u = greatest(old_.u, v_u), ln_told = v_told,
                ln = o.id, lnt = v_lnt, prom = v_prom, seq = nextval('public.cmd_seq'), updated_by = me.id, updated_at = now()
          where ty = v_ty and id = r->>'id';
       elsif v_u > old_.u then
@@ -316,9 +484,10 @@ begin
          where ty = v_ty and id = r->>'id';
       else k := k + 1; continue;
       end if;
+    elsif v_ty = 'p' and coalesce(r->'body'->>'wh', '') = 'true' then k := k + 1; continue;   -- a reduced record never creates a person
     else
-      insert into public.cmd_records(id, ty, ln, lnt, prom, body, u, updated_by)
-      values (r->>'id', v_ty, o.id, v_lnt, v_prom, case when v_ty = 'ref' then public.cmd_merge_ref('{}'::jsonb, r->'body', true, me.role) else r->'body' end, v_u, me.id);
+      insert into public.cmd_records(id, ty, ln, lnt, prom, ln_told, body, u, updated_by)
+      values (r->>'id', v_ty, o.id, v_lnt, v_prom, case when v_ty = 'hv' and o.role = 'ln' and coalesce(r->'body'->>'lnOk', '') = 'true' then o.id end, case when v_ty = 'ref' then public.cmd_merge_ref('{}'::jsonb, r->'body', true, me.role) else r->'body' end, v_u, me.id);
     end if;
     n := n + 1;
   end loop;
@@ -333,9 +502,13 @@ begin
   me := public.cmd_me(p_token);
   select jsonb_build_object('ok', true, 'seq', coalesce(max(q.seq), p_since), 'count', count(*),
            'records', coalesce(jsonb_agg(jsonb_build_object('ty', q.ty, 'u', q.u, 'body',
-             -- a Leader Neighbor receives an ART support record only when the person has agreed that she may know; otherwise an empty placeholder
-             case when q.ty = 'hv' and me.role = 'ln' and coalesce(q.body->>'lnOk', '') <> 'true'
-                  then jsonb_build_object('id', q.body->>'id', 'p', q.body->>'p', 'hidden', true)
+             -- a Leader Neighbor receives an ART support record only when the person has agreed that she may know. Otherwise nothing is sent
+             -- (build 0.67), except that a Leader Neighbor who did know is told to remove the record when the person withdraws the agreement
+             -- build 0.47: a Leader Neighbor and a Trainer receive only the name, the household and the consent lines of a person who declined or stopped visits
+             case when q.ty = 'p' and me.role in ('ln', 'lnt') and coalesce(q.body->'cs'->>'w', '') = 'true'
+                  then jsonb_strip_nulls(jsonb_build_object('id', q.body->>'id', 'hh', q.body->'hh', 'name', q.body->'name', 'con', q.body->'con', 'cs', q.body->'cs', 'death', q.body->'death', 'out', q.body->'out', 'wh', true))
+                  when q.ty = 'hv' and me.role = 'ln' and coalesce(q.body->>'lnOk', '') <> 'true'
+                  then jsonb_build_object('id', q.body->>'id', 'hidden', true)
                   -- a Survey supervisor receives a household already given to a Leader Neighbor as its place on the map and its census status only
                   when q.ty = 'hh' and me.role = 'sup' and not exists (select 1 from public.cmd_workers w where w.id = q.ln and w.role = 'enum')
                   then jsonb_strip_nulls(jsonb_build_object('id', q.body->>'id', 'ln', q.body->'ln', 'no', q.body->'no', 'head', q.body->'head', 'ng', q.body->'ng', 'pend', q.body->'pend', 'slim', true,
@@ -344,6 +517,12 @@ begin
     into out_
     from (select * from public.cmd_records t
            where t.seq > p_since
+             and not (me.role = 'ln' and t.ty = 'hv' and coalesce(t.body->>'lnOk', '') <> 'true' and t.ln_told is distinct from me.id)
+             -- build 0.47: the visits, events and referrals of such a person are not sent to a Leader Neighbor or a Trainer, except a referral
+             -- that is still open and urgent (to be seen today or within days), which is still followed up
+             and not (me.role in ('ln', 'lnt') and t.ty in ('v', 'ref', 'ev', 'hv')
+                      and exists (select 1 from public.cmd_records pp where pp.ty = 'p' and pp.id = t.body->>'p' and coalesce(pp.body->'cs'->>'w', '') = 'true')
+                      and not (t.ty = 'ref' and coalesce(t.body->>'seen', '') = '' and coalesce(t.body->>'closed', '') = '' and coalesce(t.body->>'urg', '9') in ('1', '2')))
              and (me.role = 'admin' or (me.role = 'clinic' and t.ty not in ('k', 'ks')) or (me.role = 'prom' and (t.prom = me.id or (t.ty in ('hh', 'p', 'v', 'ref', 'k', 'ks') and exists (select 1 from public.cmd_workers w where w.id = t.ln and w.role = 'enum')))) or (me.role = 'lnt' and t.lnt = me.id) or (me.role in ('ln', 'enum') and t.ln = me.id)
                   -- a Survey supervisor reads the KPC records, the census households and their adults not yet given to a Leader Neighbor,
                   -- and every other household in the reduced form above (place and census status), so that her map stays complete
@@ -372,6 +551,7 @@ declare me public.cmd_workers;
 begin
   me := public.cmd_me(p_token);
   if me.role <> 'admin' then return jsonb_build_object('ok', false, 'error', 'admin_only'); end if;
+  if length(p_body::text) > 1000000 then return jsonb_build_object('ok', false, 'error', 'too_large'); end if;
   insert into public.cmd_settings(key, body) values ('cfg', p_body)
   on conflict (key) do update set body = excluded.body, updated_at = now();
   return jsonb_build_object('ok', true);
@@ -393,19 +573,17 @@ begin
 end $$;
 
 -- Only these functions can be called with the public key.
-revoke execute on function public.cmd_me(text) from public, anon, authenticated;
 revoke execute on function public.cmd_worker_json(public.cmd_workers, boolean) from public, anon, authenticated;
 revoke execute on function public.cmd_merge_person(jsonb, jsonb, boolean) from public, anon, authenticated;
 revoke execute on function public.cmd_merge_ref(jsonb, jsonb, boolean, text) from public, anon, authenticated;
-revoke execute on function public.cmd_login(text, text), public.cmd_bootstrap(text, text, text), public.cmd_logout(text),
-  public.cmd_workers_list(text), public.cmd_save_worker(text, jsonb, text), public.cmd_push(text, jsonb),
-  public.cmd_pull(text, bigint), public.cmd_settings_get(text), public.cmd_settings_set(text, jsonb), public.cmd_ping() from public;
-revoke execute on function public.cmd_synced(text, int) from public;
-grant execute on function public.cmd_synced(text, int) to anon, authenticated;
+revoke execute on function public.cmd_workers_list(text), public.cmd_settings_get(text), public.cmd_ping() from public;
 grant usage on schema public to anon, authenticated;
-grant execute on function public.cmd_login(text, text), public.cmd_bootstrap(text, text, text), public.cmd_logout(text),
-  public.cmd_workers_list(text), public.cmd_save_worker(text, jsonb, text), public.cmd_push(text, jsonb),
-  public.cmd_pull(text, bigint), public.cmd_settings_get(text), public.cmd_settings_set(text, jsonb), public.cmd_ping() to anon, authenticated;
+grant execute on function public.cmd_workers_list(text), public.cmd_settings_get(text), public.cmd_ping() to anon, authenticated;
+revoke execute on function public.cmd_me(text), public.cmd_check_size(jsonb) from public, anon, authenticated;
+revoke execute on function public.cmd_login(text, text, text), public.cmd_bootstrap(text, text, text, text), public.cmd_logout(text), public.cmd_set_password(text, text, text, text),
+  public.cmd_synced(text, int), public.cmd_settings_set(text, jsonb), public.cmd_save_worker(text, jsonb, text), public.cmd_push(text, jsonb), public.cmd_pull(text, bigint) from public;
+grant execute on function public.cmd_login(text, text, text), public.cmd_bootstrap(text, text, text, text), public.cmd_logout(text), public.cmd_set_password(text, text, text, text),
+  public.cmd_synced(text, int), public.cmd_settings_set(text, jsonb), public.cmd_save_worker(text, jsonb, text), public.cmd_push(text, jsonb), public.cmd_pull(text, bigint) to anon, authenticated;
 
 -- The census map chosen by the administrator in place of the built-in one (build 0.27).
 -- The trimmed map is kept as text in pieces; the settings row 'map' says which version is in use, and who chose it and when.
@@ -611,4 +789,103 @@ revoke execute on function public.cmd_tr_set(text, text, jsonb, jsonb), public.c
 grant execute on function public.cmd_tr_set(text, text, jsonb, jsonb), public.cmd_tr_get(text) to anon, authenticated;
 
 
+-- ---------- each sender's recorded introduction (build 0.52)
+create table if not exists public.cmd_voice (
+  worker_id text primary key references public.cmd_workers(id) on delete cascade,
+  lang text,
+  data text not null,           -- the recording as a data: URL (a few tens of kilobytes)
+  updated_at timestamptz not null default now()
+);
+alter table public.cmd_voice enable row level security;   -- no direct access: only through the functions below
+
+create or replace function public.cmd_voice_put(p_token text, p_lang text, p_data text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cmd_workers;
+begin
+  me := public.cmd_me(p_token);
+  if me.role not in ('lnt', 'prom', 'clinic') then return jsonb_build_object('ok', false, 'error', 'not_allowed'); end if;
+  if coalesce(p_data, '') !~ '^data:audio/' or length(p_data) > 600000 then return jsonb_build_object('ok', false, 'error', 'bad_input'); end if;
+  insert into public.cmd_voice(worker_id, lang, data, updated_at) values (me.id, nullif(trim(coalesce(p_lang, '')), ''), p_data, now())
+  on conflict (worker_id) do update set lang = excluded.lang, data = excluded.data, updated_at = now();
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.cmd_voice_list(p_token text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cmd_workers;
+begin
+  me := public.cmd_me(p_token);
+  if me.role <> 'admin' then return jsonb_build_object('ok', false, 'error', 'admin_only'); end if;
+  return jsonb_build_object('ok', true, 'list', coalesce((select jsonb_agg(jsonb_build_object('worker', v.worker_id, 'name', w.name, 'role', w.role, 'lang', v.lang, 'd', v.updated_at) order by w.role, w.name)
+    from public.cmd_voice v join public.cmd_workers w on w.id = v.worker_id), '[]'::jsonb));
+end $$;
+
+revoke execute on function public.cmd_voice_put(text, text, text), public.cmd_voice_list(text) from public;
+grant execute on function public.cmd_voice_put(text, text, text), public.cmd_voice_list(text) to anon, authenticated;
+
+-- ---------- the line about the area (build 0.66)
+-- cmd_norm works out, for each Care Group area (one Trainer's area), among people on medicine whose most recent answer to
+-- "Are you taking your medicine every day?" was recorded in the last 90 days, the share who answered yes, and the same share for
+-- the 90 days before that. It then names the line the tablets may show:
+--   "most"  the share is 60% or more;
+--   "more"  the share is below 60% but at least 5 percentage points higher than in the earlier 90 days;
+--   null    otherwise, or when fewer than 20 people have a recent answer (for "more", fewer than 20 in either period).
+-- THE FOUR THRESHOLDS (60, 5, 20, 90) ARE DRAFTS FOR CLINICAL REVIEW. They are the same as NORMR in src/plan.js; change both together.
+-- A Leader Neighbor's tablet receives only the name of the line for her own area, never a figure. Trainers, Promoters, the clinic
+-- account, Supervisors and the Administrator also receive the counts, for the Reports page.
+
+create or replace function public.cmd_norm(p_token text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cmd_workers;
+  c_most numeric := 60;   -- "most": share at or above this (per cent)
+  c_rise numeric := 5;    -- "more": rise of at least this many percentage points
+  c_min  int := 20;       -- fewest people with a recent answer
+  c_days int := 90;       -- length of each period, in days
+  t0 text := to_char((now() at time zone 'UTC')::date, 'YYYY-MM-DD');
+  t1 text := to_char((now() at time zone 'UTC')::date - c_days, 'YYYY-MM-DD');
+  t2 text := to_char((now() at time zone 'UTC')::date - c_days - 1, 'YYYY-MM-DD');
+  t3 text := to_char((now() at time zone 'UTC')::date - 2 * c_days, 'YYYY-MM-DD');
+  figures boolean; res jsonb;
+begin
+  me := public.cmd_me(p_token);
+  figures := me.role in ('admin', 'sup', 'clinic', 'prom', 'lnt');
+  with ans as (   -- every answer to "every day?" in the two periods, for a person on medicine
+    select r.lnt, r.body->>'p' as pid, r.body->>'d' as d, r.body->>'med' as med, r.u,
+           case when r.body->>'d' >= t1 then 1 else 0 end as cur
+      from public.cmd_records r
+     where r.ty = 'v' and r.lnt is not null and r.body->>'med' in ('y', 'n') and r.body->>'d' between t3 and t0
+       and (r.body->>'med' = 'y' or coalesce(r.body->>'onmed', '') in ('1', 'true')
+            or exists (select 1 from public.cmd_records p where p.ty = 'p' and p.id = r.body->>'p'
+                        and ((jsonb_typeof(p.body->'meds') = 'array' and jsonb_array_length(p.body->'meds') > 0)
+                          or (coalesce(p.body->'htn'->>'dx', '') = 'true' and coalesce(p.body->'htn'->>'rx', '') = 'true')
+                          or (coalesce(p.body->'dm'->>'dx', '') = 'true' and coalesce(p.body->'dm'->>'rx', '') = 'true'))))
+  ), last as (    -- each person's most recent answer in each period
+    select distinct on (lnt, pid, cur) lnt, pid, cur, med from ans order by lnt, pid, cur, d desc, u desc
+  ), area as (
+    select lnt, count(*) filter (where cur = 1) as n, count(*) filter (where cur = 1 and med = 'y') as y,
+                count(*) filter (where cur = 0) as pn, count(*) filter (where cur = 0 and med = 'y') as py
+      from last group by lnt
+  ), keyed as (
+    select a.*, case when a.n < c_min then null
+                     when 100.0 * a.y / a.n >= c_most then 'most'
+                     when a.pn >= c_min and 100.0 * a.y / a.n - 100.0 * a.py / a.pn >= c_rise then 'more' end as k
+      from area a
+  )
+  select coalesce(jsonb_object_agg(k.lnt, case when figures then jsonb_build_object('k', k.k, 'n', k.n, 'y', k.y, 'pn', k.pn, 'py', k.py)
+                                               else jsonb_build_object('k', k.k) end), '{}'::jsonb)
+    into res
+    from keyed k
+   where case me.role
+           when 'ln'   then k.lnt = me.lnt_id
+           when 'lnt'  then k.lnt = me.id
+           when 'prom' then exists (select 1 from public.cmd_workers t where t.id = k.lnt and t.prom_id = me.id)
+           else me.role in ('admin', 'sup', 'clinic') end;
+  return jsonb_build_object('ok', true, 'at', t0, 'areas', res);
+end $$;
+
+revoke execute on function public.cmd_norm(text) from public;
+grant execute on function public.cmd_norm(text) to anon, authenticated;
+
+
+commit;
 notify pgrst, 'reload schema';
