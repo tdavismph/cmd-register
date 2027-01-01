@@ -136,8 +136,9 @@ async function savePw(){const o=$("#cp_old").value,a=$("#cp_new").value,b=$("#cp
   catch(e){L.msg=errText(e.code);}render();}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-kbd]");if(!b)return;const i=document.getElementById(b.dataset.kbd),num=i.getAttribute("inputmode")==="numeric";i.setAttribute("inputmode",num?"text":"numeric");b.textContent=num?"Show the number pad":"Administrator: show the letters keyboard";i.blur();i.focus();});
 function hdr(){if(!live()||!me())return;const w=me();$("#who").textContent=ROLE[w.role]+(w.role==="admin"?"":": "+w.name)+" · "+(L.syncMsg||"not yet synced");}
+const BUILD="0.67.1";   // shown in Settings and on the Account tab, in live use and in the example; change it together with VERSION in sw.js
 function liveCard(){const n=Object.keys(L.dirty).length;
-  return "<div class='card'><h3>Data and sign-in</h3><p class='small'>Signed in as "+esc(me().name)+" ("+esc(ROLE[me().role])+"). Records are kept on this tablet and sent to the server when there is a connection."+(L.last?" Last sync: "+new Date(L.last).toLocaleString()+".":"")+" "+n+" change"+(n===1?"":"s")+" waiting to be sent.</p>"+
+  return "<div class='card'><h3>Data and sign-in</h3><p class='small'>Build "+BUILD+". Signed in as "+esc(me().name)+" ("+esc(ROLE[me().role])+"). Records are kept on this tablet and sent to the server when there is a connection."+(L.last?" Last sync: "+new Date(L.last).toLocaleString()+".":"")+" "+n+" change"+(n===1?"":"s")+" waiting to be sent.</p>"+
     (L.syncMsg?"<p class='small muted'>"+esc(L.syncMsg)+"</p>":"")+"<div class='row'><button data-act="+'"syncnow"'+">Sync now</button><button data-act="+'"signout"'+">Sign out</button>"+(me().role==="admin"?"<button data-act="+'"pwopen"'+">Change my password</button>":"")+"</div></div>";}
 function vAccount(){return "<h1>Account</h1>"+liveCard();}
 

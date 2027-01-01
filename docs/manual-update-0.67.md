@@ -41,3 +41,9 @@ Replace the row "Wrong sign-in name or PIN" with the first row below, and add th
 ## Screenshots
 
 The sign-in page has one new line under the PIN box (the keyboard choice), and first-time setup has one new box (the setup code). The sign-in figure should be replaced when the manual is next rebuilt.
+
+## Tabs and build number (build 0.67.1)
+
+Add where the manual first describes the tabs:
+
+> On a wide screen, such as a computer, the tabs may take two rows and all of them are in view. On a narrow screen, slide the row of tabs sideways to reach the last ones. The build number of the app is shown in **Settings** (Administrator) and on the **Account** tab (other roles).
